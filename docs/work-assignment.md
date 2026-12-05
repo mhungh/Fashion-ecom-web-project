@@ -18,3 +18,34 @@ Các file UI/UX không nằm trong commit nền tảng này. Phần nghiệp v�
 - Không có auth thật, auth giả, endpoint backend hay truy cập Neon.
 
 Thành viên chỉ điền file mình sở hữu sau khi chốt hợp đồng trong `docs/architecture.md`.
+
+
+## Bình — Product / Variant / Image / Category
+
+### Đã chốt (Bình quyết định)
+- Package `com.fashionstore`, Java 17, `jakarta.servlet` (Tomcat 10.1).
+- Khóa chính và khóa ngoại kiểu `long`.
+- Product và ProductVariant có `active` kiểu boolean. Category cũng có `active`.
+- SKU nằm ở ProductVariant, không nằm ở Product. SKU unique toàn hệ thống.
+- Giá: `BigDecimal`, `NUMERIC(12,2)`, làm tròn HALF_UP scale 2, không âm.
+- Biến thể trùng (product, size, color) bị chặn.
+- Ảnh: upload đi qua `AdminProductImageServlet` (multipart), lưu ngoài WAR với tên do server sinh. Chỉ nhận JPG/PNG/WEBP, tối đa 5 MB, kiểm tra magic bytes. Ghi DB lỗi thì xóa file.
+- Ảnh đầu tiên tự là primary. Có partial unique index: tối đa một primary mỗi sản phẩm. Đổi thứ tự ảnh dùng giá trị tạm -1.
+- Vô hiệu hóa thay vì xóa cứng. Sản phẩm, biến thể, danh mục đều có `active`.
+- Servlet dùng annotation `@WebServlet` (không khai báo trong `web.xml`).
+- Service nhận `TxRunner` qua constructor; production dùng `DataSourceTxRunner` (một Connection, commit/rollback).
+
+### Hợp đồng tạm với Inventory (chờ Tân chốt)
+- `InventoryStockPort.createStockForVariant(Connection, variantId)`: tạo dòng tồn khi tạo SKU.
+- `InventoryStockPort.availableQuantity(Connection, variantId)`: trả về `onHand - reserved`, dùng cho trang chi tiết.
+- Tân xác nhận hoặc sửa chữ ký. Đến lúc đó Bình đổi interface.
+
+
+### File phụ trách
+- model: Category, Product, ProductVariant, ProductImage
+- dao: CategoryDAO, ProductDAO, ProductVariantDAO, ProductImageDAO
+- dto: ProductFilter, ProductForm, VariantForm, ProductDetailView, PageResult (bản tạm)
+- service: CategoryService, ProductService, ImageStorageService, TxRunner, DataSourceTxRunner, InventoryStockPort (tạm)
+- controller: ProductParams; admin/AdminProductServlet, AdminVariantServlet, AdminProductImageServlet, AdminCategoryServlet; store/HomeServlet, CatalogServlet, ProductDetailServlet, ProductMediaServlet
+- database: 01_schema.sql (4 bảng catalog)
+- test: ProductServiceTest, ImageStorageServiceTest
