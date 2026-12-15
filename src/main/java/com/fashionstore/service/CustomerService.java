@@ -5,6 +5,8 @@ import com.fashionstore.dao.UserDAO;
 import com.fashionstore.model.Customer;
 import com.fashionstore.util.TransactionManager;
 
+import java.util.List;
+
 public class CustomerService {
 
     private final TransactionManager transactionManager;
@@ -13,6 +15,16 @@ public class CustomerService {
 
     public CustomerService(TransactionManager transactionManager) {
         this.transactionManager = transactionManager;
+    }
+
+    public List<Customer> list(long adminId, int limit, int offset) {
+        if (limit < 1 || limit > 100 || offset < 0) {
+            throw new IllegalArgumentException("Invalid pagination");
+        }
+        return transactionManager.inTransaction(c -> {
+            StaffService.requireAdmin(c, adminId);
+            return customerDAO.findAll(c, limit, offset);
+        });
     }
 
     public Customer getCustomer(long customerId) {

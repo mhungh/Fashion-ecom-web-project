@@ -47,7 +47,7 @@ public class AddressService {
         address.setCustomerId(customerId);
 
         return transactionManager.inTransaction(c -> {
-            requireCustomer(c, customerId);
+            requireCustomerForUpdate(c, customerId);
 
             if (addressDAO.findByCustomerId(c, customerId).isEmpty()) {
                 address.setDefault(true);
@@ -66,7 +66,7 @@ public class AddressService {
         address.setCustomerId(customerId);
 
         transactionManager.inTransaction(c -> {
-            requireCustomer(c, customerId);
+            requireCustomerForUpdate(c, customerId);
 
             if (addressDAO.findById(c, address.getId(), customerId) == null) {
                 throw new IllegalArgumentException("Address not found");
@@ -86,7 +86,7 @@ public class AddressService {
 
     public void deleteAddress(long customerId, long addressId) {
         transactionManager.inTransaction(c -> {
-            requireCustomer(c, customerId);
+            requireCustomerForUpdate(c, customerId);
 
             if (!addressDAO.delete(c, addressId, customerId)) {
                 throw new IllegalArgumentException("Address not found");
@@ -98,7 +98,7 @@ public class AddressService {
 
     public void setDefaultAddress(long customerId, long addressId) {
         transactionManager.inTransaction(c -> {
-            requireCustomer(c, customerId);
+            requireCustomerForUpdate(c, customerId);
 
             Address address = addressDAO.findById(c, addressId, customerId);
 
@@ -121,6 +121,12 @@ public class AddressService {
         Customer customer = customerDAO.findById(c, customerId);
 
         if (customer == null || !customer.isActive()) {
+            throw new IllegalArgumentException("Customer not found or inactive");
+        }
+    }
+
+    private void requireCustomerForUpdate(Connection c, long customerId) throws SQLException {
+        if (!customerDAO.lockActiveCustomer(c, customerId)) {
             throw new IllegalArgumentException("Customer not found or inactive");
         }
     }

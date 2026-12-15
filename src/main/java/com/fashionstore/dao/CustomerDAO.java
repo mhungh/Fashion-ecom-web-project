@@ -4,6 +4,8 @@ package com.fashionstore.dao;
 import com.fashionstore.model.Customer;
 
 import java.sql.*;
+import java.util.ArrayList;
+import java.util.List;
 
 public class CustomerDAO {
 
@@ -67,6 +69,44 @@ public class CustomerDAO {
             ps.setLong(3, customer.getId());
 
             return ps.executeUpdate() == 1;
+        }
+    }
+
+    public List<Customer> findAll(Connection c, int limit, int offset) throws SQLException {
+        String sql = """
+                SELECT u.id, u.email, u.is_active, cu.full_name, cu.phone
+                FROM users u JOIN customers cu ON u.id = cu.user_id
+                ORDER BY u.id LIMIT ? OFFSET ?
+                """;
+        List<Customer> result = new ArrayList<>();
+        try (PreparedStatement ps = c.prepareStatement(sql)) {
+            ps.setInt(1, limit);
+            ps.setInt(2, offset);
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    Customer item = new Customer();
+                    item.setId(rs.getLong("id"));
+                    item.setEmail(rs.getString("email"));
+                    item.setActive(rs.getBoolean("is_active"));
+                    item.setFullName(rs.getString("full_name"));
+                    item.setPhone(rs.getString("phone"));
+                    result.add(item);
+                }
+            }
+        }
+        return result;
+    }
+
+    public boolean lockActiveCustomer(Connection c, long customerId) throws SQLException {
+        String sql = """
+                SELECT cu.user_id FROM customers cu JOIN users u ON u.id = cu.user_id
+                WHERE cu.user_id = ? AND u.is_active = TRUE FOR UPDATE OF cu, u
+                """;
+        try (PreparedStatement ps = c.prepareStatement(sql)) {
+            ps.setLong(1, customerId);
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next();
+            }
         }
     }
 

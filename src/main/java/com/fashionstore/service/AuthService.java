@@ -98,8 +98,8 @@ public class AuthService {
 
             String newHash = PasswordUtil.hashPassword(newPassword);
 
-            if (!userDAO.updatePassword(c, userId, newHash)) {
-                throw new IllegalStateException("Cannot update password");
+            if (!userDAO.updatePassword(c, userId, user.getPasswordHash(), newHash)) {
+                throw new IllegalArgumentException("Password or account status changed. Please try again.");
             }
 
             return null;

@@ -11,6 +11,7 @@ import jakarta.servlet.annotation.WebServlet;
 import jakarta.servlet.http.*;
 
 import java.io.IOException;
+import java.util.Map;
 
 @WebServlet("/api/admin/staff")
 public class AdminStaffServlet extends HttpServlet {
@@ -44,6 +45,15 @@ public class AdminStaffServlet extends HttpServlet {
         }
 
         try {
+            if (request.getParameter("staffId") == null) {
+                int limit = request.getParameter("limit") == null ? 50 : Integer.parseInt(request.getParameter("limit"));
+                int offset = request.getParameter("offset") == null ? 0 : Integer.parseInt(request.getParameter("offset"));
+                var staffList = staffService.list(admin.userId(), limit, offset).stream()
+                        .map(staff -> Map.of("id", staff.getId(), "email", staff.getEmail(),
+                                "role", staff.getRole(), "active", staff.isActive())).toList();
+                AdminApiSupport.json(response, staffList);
+                return;
+            }
             long staffId = ServletSupport.positiveLong(request, "staffId");
             Staff staff = staffService.getStaff(admin.userId(), staffId);
 

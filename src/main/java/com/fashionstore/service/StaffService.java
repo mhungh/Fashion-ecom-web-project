@@ -11,6 +11,8 @@ import com.fashionstore.util.TransactionManager;
 import java.sql.Connection;
 import java.sql.SQLException;
 
+import java.util.List;
+
 public class StaffService {
 
     private final TransactionManager transactionManager;
@@ -57,6 +59,16 @@ public class StaffService {
             staffDAO.insert(c, staff);
 
             return id;
+        });
+    }
+
+    public List<Staff> list(long adminId, int limit, int offset) {
+        if (limit < 1 || limit > 100 || offset < 0) {
+            throw new IllegalArgumentException("Invalid pagination");
+        }
+        return transactionManager.inTransaction(c -> {
+            StaffService.requireAdmin(c, adminId);
+            return staffDAO.findAll(c, limit, offset);
         });
     }
 

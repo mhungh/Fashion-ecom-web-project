@@ -62,20 +62,19 @@ public class UserDAO {
         }
     }
 
-    public boolean updatePassword(Connection c, long id,
-                                  String passwordHash)
-            throws SQLException {
+    public boolean updatePassword(Connection c, long id, String oldHash, String newHash) throws SQLException {
 
         String sql = """
                 UPDATE users
                 SET password_hash = ?
-                WHERE id = ?
+                WHERE id = ? AND password_hash = ? AND is_active = TRUE
                 """;
 
         try (PreparedStatement ps = c.prepareStatement(sql)) {
 
-            ps.setString(1, passwordHash);
+            ps.setString(1, newHash);
             ps.setLong(2, id);
+            ps.setString(3, oldHash);
 
             return ps.executeUpdate() == 1;
         }

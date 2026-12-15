@@ -5,6 +5,8 @@ import com.fashionstore.model.Staff;
 import com.fashionstore.enums.StaffRole;
 
 import java.sql.*;
+import java.util.ArrayList;
+import java.util.List;
 
 public class StaffDAO {
 
@@ -68,6 +70,30 @@ public class StaffDAO {
 
             return ps.executeUpdate() == 1;
         }
+    }
+
+    public List<Staff> findAll(Connection c, int limit, int offset) throws SQLException {
+        String sql = """
+                SELECT u.id, u.email, u.is_active, cu.role
+                FROM users u JOIN staff cu ON u.id = cu.user_id
+                ORDER BY u.id LIMIT ? OFFSET ?
+                """;
+        List<Staff> result = new ArrayList<>();
+        try (PreparedStatement ps = c.prepareStatement(sql)) {
+            ps.setInt(1, limit);
+            ps.setInt(2, offset);
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    Staff item = new Staff();
+                    item.setId(rs.getLong("id"));
+                    item.setEmail(rs.getString("email"));
+                    item.setActive(rs.getBoolean("is_active"));
+                    item.setRole(StaffRole.valueOf(rs.getString("role")));
+                    result.add(item);
+                }
+            }
+        }
+        return result;
     }
 
     private Staff map(ResultSet rs) throws SQLException {
