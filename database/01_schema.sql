@@ -101,3 +101,25 @@ CREATE TABLE IF NOT EXISTS shipments (
 
 CREATE INDEX IF NOT EXISTS idx_shipments_status_updated ON shipments(status, updated_at DESC);
 CREATE INDEX IF NOT EXISTS idx_shipments_tracking ON shipments(tracking_number);
+
+-- External ids receive their foreign keys when the Payment and Coupon schemas
+-- are integrated. Each payment belongs to exactly one order.
+CREATE TABLE IF NOT EXISTS order_payments (
+    payment_id BIGINT PRIMARY KEY,
+    order_id BIGINT NOT NULL REFERENCES orders(id)
+);
+CREATE INDEX IF NOT EXISTS idx_order_payments_order ON order_payments(order_id);
+
+-- Import existing single-payment links without inventing payment details.
+INSERT INTO order_payments (payment_id, order_id)
+SELECT payment_id, id FROM orders WHERE payment_id IS NOT NULL
+AND NOT EXISTS (
+    SELECT 1 FROM order_payments op
+    WHERE op.payment_id = orders.payment_id AND op.order_id = orders.id
+);
+
+CREATE TABLE IF NOT EXISTS order_coupons (
+    order_id BIGINT NOT NULL REFERENCES orders(id),
+    coupon_id BIGINT NOT NULL,
+    PRIMARY KEY (order_id, coupon_id)
+);

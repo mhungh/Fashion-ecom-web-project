@@ -33,7 +33,8 @@ public final class OrderService {
     public OrderDetail get(long id) {
         return transactions.inTransaction(c -> {
             Order order = requireOrder(c, id, false);
-            return new OrderDetail(order, items.findByOrder(c, id), history.findByOrder(c, id),
+            order.setItems(items.findByOrder(c, id));
+            return new OrderDetail(order, order.getItems(), history.findByOrder(c, id),
                     shipments.findByOrder(c, id));
         });
     }
@@ -82,10 +83,10 @@ public final class OrderService {
             throw new ValidationException("Validated customer does not match the authenticated customer");
         List<CanonicalLine> lines = aggregateAndValidate(validated.lines());
         assertRequestedQuantities(request.lines(), lines);
-        BigDecimal subtotal = lines.stream().map(line -> line.unitPrice().multiply(BigDecimal.valueOf(line.quantity())))
+        BigDecimal subtotal = lines.stream().map(line -> OrderItem.calculateLineTotal(line.unitPrice(), line.quantity()))
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
         requireMoney(validated.discount(), "discount"); requireMoney(validated.shippingFee(), "shippingFee");
-        BigDecimal total = subtotal.subtract(validated.discount()).add(validated.shippingFee());
+        BigDecimal total = Order.calculate(subtotal, validated.discount(), validated.shippingFee());
         if (total.signum() < 0) throw new ValidationException("Order total must not be negative");
         try {
             // Aggregate first, then reserve in stable SKU order to reduce multi-SKU deadlock risk.
@@ -99,7 +100,7 @@ public final class OrderService {
             for (CanonicalLine line : lines) {
                 items.insert(c, new OrderItem(0, orderId, line.variantId(), line.sku(), line.productName(),
                         line.color(), line.size(), line.unitPrice(), line.quantity(),
-                        line.unitPrice().multiply(BigDecimal.valueOf(line.quantity()))));
+                        OrderItem.calculateLineTotal(line.unitPrice(), line.quantity())));
             }
             history.append(c, orderId, null, OrderStatus.PENDING, null, "Created by checkout");
             return orderId;

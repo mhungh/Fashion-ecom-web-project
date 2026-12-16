@@ -10,8 +10,10 @@ public final class InventoryDAO {
                 "SELECT id, name, created_at FROM inventories WHERE id = 1");
              ResultSet rs = ps.executeQuery()) {
             if (!rs.next()) return null;
-            return new Inventory(rs.getLong("id"), rs.getString("name"),
+            Inventory inventory = new Inventory(rs.getLong("id"), rs.getString("name"),
                     rs.getObject("created_at", OffsetDateTime.class));
+            inventory.setItems(new InventoryItemDAO().findAll(connection));
+            return inventory;
         }
     }
 }
