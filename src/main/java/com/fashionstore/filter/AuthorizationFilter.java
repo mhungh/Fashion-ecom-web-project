@@ -30,6 +30,8 @@ public final class AuthorizationFilter implements Filter {
             return Set.of(StaffRole.ADMIN, StaffRole.SALES_STAFF);
         if (path.startsWith("/api/admin/shipments"))
             return Set.of(StaffRole.ADMIN, StaffRole.SALES_STAFF, StaffRole.INVENTORY_STAFF);
+        if (path.equals("/api/admin/customers") || path.equals("/api/admin/staff"))
+            return Set.of(StaffRole.ADMIN);
         return Set.of(); // fail closed for any future admin endpoint accidentally covered by this filter
     }
 }
