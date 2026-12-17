@@ -38,7 +38,7 @@ public final class AuthenticationFilter implements Filter {
             HttpSession session=r.getSession(false);
             if(session!=null)session.invalidate();
             boolean view="GET".equals(r.getMethod()) && !AuthServletSupport.textMode(r)
-                && (customerPath || path.equals("/auth/change-password") || path.endsWith("/view") || path.equals("/api/admin/home"));
+                && (customerPath || path.equals("/auth/change-password") || path.endsWith("/view") || path.equals("/api/admin/home") || path.equals("/api/admin/coupons") || path.equals("/api/admin/payments"));
             if(view){ServletSupport.redirect(r,w,"/auth/login");return;}
             reject(w,401,"Authentication required");return;
         }

@@ -1,0 +1,13 @@
+<h2><c:out value="${empty editing ? 'Tạo mã giảm giá' : 'Sửa mã giảm giá'}"/></h2>
+<form method="post" action="<c:url value='/api/admin/coupons'/>"><input type="hidden" name="csrfToken" value="<c:out value='${csrfToken}'/>"><input type="hidden" name="view" value="1">
+<c:if test="${not empty editing}"><input type="hidden" name="id" value="<c:out value='${editing.id()}'/>"></c:if>
+<div class="commerce-form-grid"><label>Mã<input name="code" maxlength="50" required value="<c:out value='${empty editing ? "" : editing.code()}'/>"></label>
+<label>Loại<select name="type"><option value="PERCENTAGE" <c:if test="${not empty editing and editing.type() eq 'PERCENTAGE'}">selected</c:if>>Phần trăm</option><option value="FIXED_AMOUNT" <c:if test="${not empty editing and editing.type() eq 'FIXED_AMOUNT'}">selected</c:if>>Số tiền cố định</option></select></label>
+<label>Giá trị<input name="value" type="number" min="0.01" step="0.01" required value="<c:out value='${empty editing ? "" : editing.value()}'/>"></label>
+<label>Đơn tối thiểu<input name="minOrderAmount" type="number" min="0" step="0.01" required value="<c:out value='${empty editing ? 0 : editing.minOrderAmount()}'/>"></label>
+<label>Giảm tối đa (tùy chọn)<input name="maxDiscount" type="number" min="0.01" step="0.01" value="<c:out value='${empty editing ? "" : editing.maxDiscount()}'/>"></label>
+<label>Giới hạn lượt (tùy chọn)<input name="usageLimit" type="number" min="1" value="<c:out value='${empty editing ? "" : editing.usageLimit()}'/>"></label>
+<label>Bắt đầu (ISO-8601)<input name="startsAt" placeholder="2026-12-17T00:00:00+07:00" required value="<c:out value='${empty editing ? "" : editing.startsAt()}'/>"></label>
+<label>Kết thúc (ISO-8601)<input name="endsAt" placeholder="2027-01-01T00:00:00+07:00" required value="<c:out value='${empty editing ? "" : editing.endsAt()}'/>"></label></div>
+<label class="check-label"><input type="checkbox" name="active" value="true" <c:if test="${empty editing or editing.active()}">checked</c:if>> Cho phép sử dụng</label>
+<button type="submit">Lưu coupon</button><c:if test="${not empty editing}"><a class="inline-link" href="<c:url value='/api/admin/coupons'/>">Tạo mới thay vì sửa</a></c:if></form>

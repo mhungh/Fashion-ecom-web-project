@@ -17,6 +17,8 @@ class AuthorizationFilterTest {
         assertEquals(Set.of(StaffRole.ADMIN), AuthorizationFilter.rolesFor("/api/admin/customers"));
         assertTrue(AuthorizationFilter.rolesFor("/api/admin/inventory-other").isEmpty());
         assertTrue(AuthorizationFilter.rolesFor("/api/admin/new-endpoint").isEmpty());
+        assertEquals(Set.of(StaffRole.ADMIN),AuthorizationFilter.rolesFor("/api/admin/coupons"));
+        assertEquals(Set.of(StaffRole.ADMIN,StaffRole.SALES_STAFF),AuthorizationFilter.rolesFor("/api/admin/payments"));
         for (String route : Set.of("/api/admin/categories","/api/admin/products","/api/admin/variants",
                 "/api/admin/product-images","/api/admin/catalog/view")) {
             assertEquals(Set.of(StaffRole.ADMIN), AuthorizationFilter.rolesFor(route));

@@ -10,13 +10,20 @@
 | Kiểm tra | `database/checks/02_catalog_preflight.sql` | Read-only: đếm variant/SKU thiếu hoặc sai |
 | 005 | `database/migrations/V005__catalog_references.sql` | FK inventory/cart/order -> variant, bổ sung stock 0 cho variant còn thiếu |
 | 006 | `database/migrations/V006__auth_session_version.sql` | Unique email chuẩn hóa; auth_version và trigger cho password/active/role |
+| 007 | `database/migrations/V007__checkout_schema.sql` | Coupon, Payment COD và idempotency |
+| Kiểm tra | `database/checks/03_checkout_preflight.sql` | Kiểm tra ID Coupon/Payment và liên kết chính |
+| 008 | `database/migrations/V008__checkout_references.sql` | FK order_coupons, order_payments và payment chính của order |
 
 Chạy theo thứ tự trên branch mới; đối với branch đã có 001/002, xác nhận đúng cấu trúc rồi chạy preflight và 003. Mỗi script cập nhật chạy trong transaction riêng với `psql -X -v ON_ERROR_STOP=1 --single-transaction`. Không dùng `DROP`, `TRUNCATE` hoặc reset DB dùng chung. 003 có thể chạy lại trên chính schema đã áp dụng; nếu có bản ghi mồ côi, toàn bộ 003 phải rollback. Không sửa lịch sử hoặc tạo user giả để làm constraint pass.
 
 Mỗi module tiếp theo thêm migration mới theo số thứ tự sau khi thống nhất schema. Ghi việc áp dụng vào hồ sơ deploy của nhóm; chưa tích hợp Flyway/Liquibase và chưa tự chạy DDL khi Tomcat khởi động. Giữ file baseline để tránh xung đột giữa thành viên.
 
-Chưa thêm bảng coupon, payment và FK tương ứng; không quyết định thay nhóm về guest cart, số coupon, actor history hay các liên kết thanh toán cũ.
+Task 5 bổ sung Coupon/Payment; không tự thay đổi các liên kết lịch sử hay bội số chưa được nhóm chốt.
 
+
+## Checkout trên database đã có dữ liệu cũ
+
+Chạy V007 trên branch test rồi 03_checkout_preflight; chỉ chạy V008 nếu tất cả count = 0. Nếu chưa có dữ liệu coupon/payment thật tương ứng, dừng và nhập mapping thật theo ID gốc (đồng bộ identity sequence sau import). Không lấp ID bằng dữ liệu giả, không xóa order. Giữ khóa chính order_payments(payment_id); orders.payment_id chỉ là payment chính và được FK ghép bảo đảm cùng đơn. Không áp UNIQUE(order_id) lên các liên kết cũ. Bản MVP mới chỉ tạo một coupon (tùy chọn) và một payment COD mỗi đơn; đọc Payment qua primary pointer, đơn legacy thiếu primary pointer cần đối soát, không tự gán.
 
 ## Catalog trên database đã có dữ liệu cũ
 

@@ -1,0 +1,138 @@
+package com.fashionstore.service;
+
+import com.fashionstore.dao.*;
+import com.fashionstore.dto.*;
+import com.fashionstore.exception.*;
+import com.fashionstore.model.*;
+import com.fashionstore.util.TransactionManager;
+import java.math.BigDecimal;
+import java.nio.ByteBuffer;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.sql.*;
+import java.util.*;
+
+public final class CheckoutService {
+    private static final BigDecimal SHIPPING_FEE=BigDecimal.ZERO.setScale(2);
+    private final TransactionManager tx;
+    private final CustomerDAO customers=new CustomerDAO();
+    private final AddressDAO addresses=new AddressDAO();
+    private final CartDAO carts=new CartDAO();
+    private final CartItemDAO items=new CartItemDAO();
+    private final CheckoutCatalogDAO catalog=new CheckoutCatalogDAO();
+    private final InventoryItemDAO stock=new InventoryItemDAO();
+    private final CheckoutRequestDAO requests=new CheckoutRequestDAO();
+    private final OrderDAO orders=new OrderDAO();
+    private final OrderItemDAO orderItems=new OrderItemDAO();
+    private final CouponService coupons;
+    private final PaymentService payments;
+    private final OrderService orderService;
+    public CheckoutService(TransactionManager tx){
+        this.tx=tx;
+        coupons=new CouponService(tx);payments=new PaymentService(tx);
+        orderService=new OrderService(orders,orderItems,new OrderStatusHistoryDAO(),new ShipmentDAO(),new InventoryService(stock,tx),tx);
+    }
+    public record FormData(String name,String phone,List<Address> addresses){}
+    public record Review(long addressId,String name,String phone,String shippingAddress,
+                         List<OrderService.CanonicalLine> lines,BigDecimal subtotal, CouponResult coupon,
+                         BigDecimal shippingFee,BigDecimal total,String hash){}
+    public record Receipt(Order order,List<OrderItem> items,Payment payment){}
+    public FormData form(long customerId){return tx.inTransaction(c->{
+        Customer user=customers.findById(c,customerId);
+        if(user==null||!user.isActive())throw new ForbiddenException("Inactive customer");
+        return new FormData(user.getFullName(),user.getPhone(),addresses.findByCustomerId(c,customerId));
+    });}
+    public Review preview(long customerId,CheckoutRequest request){return tx.inTransaction(c->{
+        Cart cart=lockCart(c,customerId);
+        return review(c,customerId,cart,request,false);
+    });}
+    public long place(long customerId,CheckoutRequest request){
+        if(request==null||request.requestKey()==null||request.reviewHash()==null||!request.reviewHash().matches("[0-9a-f]{64}"))
+            throw new ValidationException("Checkout review and request key are required");
+        return tx.inTransaction(c->{
+            Cart cart=lockCart(c,customerId);
+            // Same-customer submissions serialize on the customer/cart lock. Check completed key BEFORE reading cart.
+            var completed=requests.find(c,customerId,request.requestKey());
+            if(completed!=null){
+                if(!completed.reviewHash().equals(request.reviewHash()))throw new ConflictException("Checkout key was already used for a different review");
+                return completed.orderId();
+            }
+            Review review=review(c,customerId,cart,request,true);
+            if(!review.hash().equals(request.reviewHash()))throw new ConflictException("Cart, address, price or coupon changed; review again");
+            var lines=review.lines().stream().map(l->new OrderService.RequestedLine(l.variantId(),l.quantity())).toList();
+            long orderId=orderService.createOrder(c,new OrderService.CreateRequest(customerId,review.addressId(),lines),
+                (connection,ignored)->new OrderService.ValidatedOrder(customerId,review.name(),review.phone(),review.shippingAddress(),
+                    review.coupon().discount(),review.shippingFee(),review.lines()));
+            payments.createCod(c,orderId);
+            coupons.link(c,orderId,review.coupon());
+            items.clearCart(c,cart.getId());
+            if(!carts.updateTimestamp(c,cart.getId()))throw new SQLException("Cart missing");
+            requests.insert(c,customerId,request.requestKey(),orderId,review.hash());
+            return orderId;
+        });
+    }
+    public Receipt receipt(long customer,long orderId){return tx.inTransaction(c->{
+        Order order=orders.findById(c,orderId);
+        if(order==null||order.customerId()!=customer)throw new NotFoundException("Order not found");
+        return new Receipt(order,orderItems.findByOrder(c,orderId),new PaymentDAO().findByOrder(c,orderId,false));
+    });}
+    private Cart lockCart(Connection c,long customerId)throws SQLException{
+        if(customerId<=0||!customers.lockActiveCustomer(c,customerId))throw new ForbiddenException("Inactive customer");
+        carts.insert(c,customerId);
+        Cart cart=carts.findByCustomerIdForUpdate(c,customerId);
+        if(cart==null)throw new SQLException("Cart missing");
+        return cart;
+    }
+    private Review review(Connection c,long customer,Cart cart,CheckoutRequest req,boolean lock)throws SQLException{
+        if(req==null||req.addressId()<=0)throw new ValidationException("Choose a delivery address");
+        Address a=addresses.findById(c,req.addressId(),customer);
+        if(a==null)throw new NotFoundException("Delivery address not found");
+        String name=AccountValidation.required(req.recipientName(),150,"recipient name");
+        String phone=AccountValidation.phone(req.recipientPhone());
+        if(phone==null)throw new ValidationException("Recipient phone is required");
+        String address=AccountValidation.required(java.util.stream.Stream.of(a.getStreet(),a.getWard(),a.getDistrict(),a.getCity()).filter(v->v!=null&&!v.isBlank()).collect(java.util.stream.Collectors.joining(", ")),500,"shipping address");
+        Map<Long,Integer> quantities=items.findByCartId(c,cart.getId());
+        if(quantities.isEmpty())throw new ValidationException("Cart is empty");
+        List<OrderService.CanonicalLine> lines=new ArrayList<>();
+        BigDecimal subtotal=BigDecimal.ZERO.setScale(2);
+        // DAO returns variant_id order; these catalog locks are SHARE, not stock reservations.
+        for(var entry:quantities.entrySet()){
+            var line=catalog.current(c,entry.getKey(),entry.getValue(),lock);
+            InventoryItem inventory=stock.findByVariant(c,line.variantId());
+            if(inventory==null||inventory.available()<line.quantity())throw new ConflictException("Insufficient stock for "+line.sku());
+            subtotal=subtotal.add(line.unitPrice().multiply(BigDecimal.valueOf(line.quantity())));
+            lines.add(line);
+        }
+        CouponService.money(subtotal,true);
+        CouponResult coupon=coupons.evaluate(c,req.couponCode(),subtotal,lock);
+        BigDecimal total=Order.calculate(subtotal,coupon.discount(),SHIPPING_FEE);
+        CouponService.money(total,true);
+        List<OrderService.CanonicalLine> snapshot=List.copyOf(lines);
+        String hash=hash(customer,cart.getId(),cart.getUpdatedAt(),req.addressId(),name,phone,address,snapshot,subtotal,coupon,SHIPPING_FEE,total);
+        return new Review(req.addressId(),name,phone,address,snapshot,subtotal,coupon,SHIPPING_FEE,total,hash);
+    }
+    // Length-delimited fields make a stable, unambiguous review fingerprint. This is a stale-review guard,
+    // not authorization or a source of price data. All values are re-read and calculated from the DB.
+    private static String hash(Object... values){
+        try{
+            MessageDigest digest=MessageDigest.getInstance("SHA-256");
+            for(Object value:values)add(digest,value);
+            return HexFormat.of().formatHex(digest.digest());
+        }catch(NoSuchAlgorithmException e){throw new IllegalStateException(e);}
+    }
+    private static void add(MessageDigest digest,Object value){
+        if(value instanceof List<?> list){
+            add(digest,list.size());for(Object item:list)add(digest,item);
+        }else if(value instanceof OrderService.CanonicalLine l){
+            add(digest,l.variantId());add(digest,l.sku());add(digest,l.productName());add(digest,l.color());
+            add(digest,l.size());add(digest,l.unitPrice());add(digest,l.quantity());
+        }else if(value instanceof CouponResult coupon){
+            add(digest,coupon.couponId());add(digest,coupon.code());add(digest,coupon.discount());
+        }else if(value==null){digest.update(ByteBuffer.allocate(4).putInt(-1).array());}
+        else{
+            byte[] bytes=value.toString().getBytes(StandardCharsets.UTF_8);
+            digest.update(ByteBuffer.allocate(4).putInt(bytes.length).array());digest.update(bytes);
+        }
+    }
+}

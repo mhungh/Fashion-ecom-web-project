@@ -34,7 +34,7 @@ public class CartServlet extends HttpServlet {
     }
 
     @Override
-    protected void doGet(HttpServletRequest request, HttpServletResponse response) throws IOException {
+    protected void doGet(HttpServletRequest request, HttpServletResponse response) throws IOException, ServletException {
         response.setHeader("Cache-Control", "no-store");
         long customerId = AuthServletSupport.getCustomerId(request);
 
@@ -52,6 +52,10 @@ public class CartServlet extends HttpServlet {
 
         try {
             Cart cart = cartService.getCart(customerId);
+            if (!AuthServletSupport.textMode(request)) {
+                render(request,response,cart,200,null);
+                return;
+            }
             StringBuilder result = new StringBuilder();
 
             for (CartItem item : cart.getItems()) {
@@ -70,8 +74,9 @@ public class CartServlet extends HttpServlet {
     }
 
     @Override
-    protected void doPost(HttpServletRequest request, HttpServletResponse response) throws IOException {
+    protected void doPost(HttpServletRequest request, HttpServletResponse response) throws IOException, ServletException {
         request.setCharacterEncoding("UTF-8");
+        response.setHeader("Cache-Control", "no-store");
         long customerId = AuthServletSupport.getCustomerId(request);
 
         if (customerId == 0) {
@@ -112,12 +117,28 @@ public class CartServlet extends HttpServlet {
                 }
             }
 
-            ServletSupport.text(response, 200, "Cart operation successful");
+            if (AuthServletSupport.htmlForm(request)) ServletSupport.redirect(request,response,"/customer/cart?saved=1");
+            else ServletSupport.text(response, 200, "Cart operation successful");
         } catch (NumberFormatException e) {
-            ServletSupport.text(response, 400, "Invalid quantity");
+            if (AuthServletSupport.htmlForm(request)) render(request,response,cartService.getCart(customerId),400,"Invalid quantity");
+            else ServletSupport.text(response, 400, "Invalid quantity");
         } catch (IllegalArgumentException e) {
-            ServletSupport.text(response, 400, e.getMessage());
+            if (AuthServletSupport.htmlForm(request)) render(request,response,cartService.getCart(customerId),400,e.getMessage());
+            else ServletSupport.text(response, 400, e.getMessage());
         }
+    }
+
+    private void render(HttpServletRequest request,HttpServletResponse response,Cart cart,int status,String error)
+            throws IOException,ServletException {
+        response.setStatus(status);
+        request.setAttribute("cart",cart);
+        request.setAttribute("subtotal",cart.calculateSubtotal());
+        request.setAttribute("csrfToken",AuthServletSupport.getCsrfToken(request));
+        request.setAttribute("error",error);
+        request.setAttribute("canCheckout",!cart.getItems().isEmpty() && cart.getItems().stream()
+            .allMatch(i->i.getProduct().isActive()&&i.getAvailableQuantity()>=i.getQuantity()));
+        if ("1".equals(request.getParameter("saved"))) request.setAttribute("notice","Đã cập nhật giỏ hàng.");
+        request.getRequestDispatcher("/WEB-INF/views/customer/cart.jsp").forward(request,response);
     }
 }
 

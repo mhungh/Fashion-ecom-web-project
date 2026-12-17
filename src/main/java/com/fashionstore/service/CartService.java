@@ -6,7 +6,6 @@ import com.fashionstore.dao.CartItemDAO;
 import com.fashionstore.dao.CustomerDAO;
 import com.fashionstore.model.Cart;
 import com.fashionstore.model.CartItem;
-import com.fashionstore.model.Customer;
 import com.fashionstore.model.ProductVariant;
 import com.fashionstore.util.TransactionManager;
 
@@ -51,6 +50,7 @@ public class CartService {
                 CartItem item = new CartItem();
                 item.setProduct(product);
                 item.setQuantity(entry.getValue());
+                item.setAvailableQuantity(catalogAccess.availableQuantity(c,entry.getKey()));
                 items.add(item);
             }
 
@@ -125,9 +125,7 @@ public class CartService {
     }
 
     private Cart getOrCreateCart(Connection c, long customerId) throws SQLException {
-        Customer customer = customerDAO.findById(c, customerId);
-
-        if (customer == null || !customer.isActive()) {
+        if (!customerDAO.lockActiveCustomer(c, customerId)) {
             throw new IllegalArgumentException("Customer not found or inactive");
         }
 

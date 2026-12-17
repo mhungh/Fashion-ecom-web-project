@@ -35,7 +35,7 @@ public final class OrderService {
             Order order = requireOrder(c, id, false);
             order.setItems(items.findByOrder(c, id));
             return new OrderDetail(order, order.getItems(), history.findByOrder(c, id),
-                    shipments.findByOrder(c, id));
+                    shipments.findByOrder(c, id), new PaymentDAO().findByOrder(c,id,false));
         });
     }
 
@@ -56,6 +56,7 @@ public final class OrderService {
         ShipmentStatus shipmentStatus = shipment == null ? null : shipment.status();
         if (!canCancelWithShipment(current.status(), shipmentStatus))
             throw new ConflictException("Order can no longer be cancelled");
+        new PaymentService(transactions).cancelPending(c, current.id());
         // Claim source states before stock effects; rollback restores all changes if any release fails.
         change(c, current.id(), current.status(), OrderStatus.CANCELLED, actorId, reason);
         if (shipmentStatus == ShipmentStatus.PENDING
@@ -195,7 +196,7 @@ public final class OrderService {
     }
 
     public record OrderDetail(Order order, List<OrderItem> items,
-                              List<OrderStatusHistory> history, Shipment shipment) {}
+                              List<OrderStatusHistory> history, Shipment shipment, Payment payment) {}
     public record RequestedLine(long variantId, int quantity) {}
     public record CreateRequest(long sessionCustomerId, Long addressId, List<RequestedLine> lines) {}
     public record CanonicalLine(long variantId, String sku, String productName, String color,

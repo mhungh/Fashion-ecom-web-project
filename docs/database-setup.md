@@ -45,6 +45,10 @@ psql -X -W -v ON_ERROR_STOP=1 --single-transaction -f database/migrations/V005__
 # Kiểm tra lại 01_preflight; xử lý email/subtype dữ liệu cũ trước V006:
 psql -X -W -v ON_ERROR_STOP=1 -f database/checks/01_preflight.sql
 psql -X -W -v ON_ERROR_STOP=1 --single-transaction -f database/migrations/V006__auth_session_version.sql
+psql -X -W -v ON_ERROR_STOP=1 --single-transaction -f database/migrations/V007__checkout_schema.sql
+psql -X -W -v ON_ERROR_STOP=1 -f database/checks/03_checkout_preflight.sql
+# DỪNG nếu bất kỳ count > 0; chỉ chạy V008 khi đã đối soát mapping thật.
+psql -X -W -v ON_ERROR_STOP=1 --single-transaction -f database/migrations/V008__checkout_references.sql
 ```
 
 Branch đã có schema 001/002: kiểm tra phiên bản và cấu trúc thật trước, chạy preflight rồi migration 003; không chạy lại baseline một cách mù quáng (baseline có đoạn import payment cũ). Nếu tìm thấy orphan/mismatch, dừng lại và xác minh mapping với người phụ trách; không xóa khách hàng/order/history để ép constraint thành công. Nếu validation fail, 003 rollback toàn bộ; không tự sửa dữ liệu.
@@ -87,3 +91,5 @@ Tham khảo kỹ thuật:
 Task 3 bổ sung kiểm thử catalog/cart và hai transaction cạnh tranh SKU cuối vào DatabaseFoundationIT, dùng cùng cấu hình TEST_DB_*.
 
 Task 4: chạy V006 trước khi khởi động WAR; xem docs/auth-account.md để cấp ADMIN đầu tiên bằng CLI offline (không tạo tài khoản/mật khẩu mặc định). DB IT bổ sung bootstrap, session version, role/active và address ownership.
+
+Task 5: V007 và V008 phải có trước khi chạy WAR; tạo Coupon/Payment/CheckoutRequest và FK. Cập nhật quyền runtime tối thiểu trên bảng và identity sequence mới theo cách nhóm đang cấp quyền. IT áp dụng đầy đủ migration trong schema test cô lập; có kịch bản song song và lỗi SQL cuối transaction. Xem [checkout](checkout-cod.md).

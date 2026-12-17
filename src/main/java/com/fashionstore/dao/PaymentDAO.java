@@ -1,0 +1,44 @@
+package com.fashionstore.dao;
+import com.fashionstore.enums.*;
+import com.fashionstore.model.Payment;
+import java.math.BigDecimal;
+import java.sql.*;
+import java.time.OffsetDateTime;
+import java.util.UUID;
+public final class PaymentDAO {
+    public long insertCod(Connection c,BigDecimal total)throws SQLException{
+        try(var s=c.prepareStatement("INSERT INTO payments(method,status,amount,transaction_reference) VALUES('COD','PENDING',?,?) RETURNING id")){
+            s.setBigDecimal(1,total);s.setString(2,"COD-"+UUID.randomUUID());
+            try(var r=s.executeQuery()){r.next();return r.getLong(1);}
+        }
+    }
+    public void link(Connection c,long orderId,long paymentId)throws SQLException{
+        try(var s=c.prepareStatement("INSERT INTO order_payments(payment_id,order_id) VALUES (?,?)")){
+            s.setLong(1,paymentId);s.setLong(2,orderId);s.executeUpdate();
+        }
+        try(var s=c.prepareStatement("UPDATE orders SET payment_id=? WHERE id=? AND payment_id IS NULL")){
+            s.setLong(1,paymentId);s.setLong(2,orderId);if(s.executeUpdate()!=1)throw new SQLException("Order payment already linked");
+        }
+    }
+    public Payment findByOrder(Connection c,long orderId,boolean lock)throws SQLException{
+        String sql="SELECT p.* FROM orders o JOIN payments p ON p.id=o.payment_id WHERE o.id=?"+(lock?" FOR UPDATE OF p":"");
+        try(var s=c.prepareStatement(sql)){
+            s.setLong(1,orderId);try(var r=s.executeQuery()){
+                return r.next()?new Payment(r.getLong("id"),PaymentMethod.valueOf(r.getString("method")),
+                    PaymentStatus.valueOf(r.getString("status")),r.getBigDecimal("amount"),r.getString("transaction_reference"),
+                    r.getObject("created_at",OffsetDateTime.class),r.getObject("updated_at",OffsetDateTime.class),
+                    r.getObject("collected_by_staff_id",Long.class),r.getObject("collected_at",OffsetDateTime.class)):null;
+            }
+        }
+    }
+    public boolean recordCollected(Connection c,long id,long actor)throws SQLException{
+        try(var s=c.prepareStatement("UPDATE payments SET status='PAID',updated_at=now(),collected_at=now(),collected_by_staff_id=? WHERE id=? AND status='PENDING'")){
+            s.setLong(1,actor);s.setLong(2,id);return s.executeUpdate()==1;
+        }
+    }
+    public boolean transition(Connection c,long id,PaymentStatus from,PaymentStatus to)throws SQLException{
+        try(var s=c.prepareStatement("UPDATE payments SET status=?,updated_at=now() WHERE id=? AND status=?")){
+            s.setString(1,to.name());s.setLong(2,id);s.setString(3,from.name());return s.executeUpdate()==1;
+        }
+    }
+}

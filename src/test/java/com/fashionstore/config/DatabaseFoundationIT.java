@@ -81,8 +81,16 @@ class DatabaseFoundationIT {
         apply("database/migrations/V004__catalog_schema.sql");
         apply("database/migrations/V005__catalog_references.sql");
         apply("database/migrations/V006__auth_session_version.sql");
+        apply("database/migrations/V007__checkout_schema.sql");
+        apply("database/migrations/V008__checkout_references.sql");
         initialAdmin=new com.fashionstore.service.StaffService(tx).bootstrapFirstAdmin("bootstrap-"+UUID.randomUUID()+"@example.invalid",PASSWORD);
     }
+
+    @Test void checkoutCommitReplayCancel() throws Exception { CheckoutChecks.commitReplayAndCancel(tx,initialAdmin); }
+    @Test void checkoutStaleReviewRollback() { CheckoutChecks.staleReviewAndRollback(tx); }
+    @Test void checkoutConcurrentLastStock() throws Exception { CheckoutChecks.competingBuyers(tx,true); }
+    @Test void checkoutConcurrentLastCouponUse() throws Exception { CheckoutChecks.competingBuyers(tx,false); }
+    @Test void checkoutCollectCodOnce() { CheckoutChecks.collectCod(tx,initialAdmin); }
 
     private static String endpoint(URI uri) {
         return uri.getHost().toLowerCase(java.util.Locale.ROOT).replaceFirst("-pooler\\.", ".")

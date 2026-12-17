@@ -16,6 +16,13 @@ public final class CsrfFilter implements Filter {
         HttpSession session = http.getSession(false);
         Object expected = session == null ? null : session.getAttribute(SessionUser.CSRF_KEY);
         String supplied = http.getHeader("X-CSRF-Token");
+        // Only the two HTML commerce forms use form tokens; retain header-only for other admin APIs.
+        if (supplied==null && ("POST".equals(http.getMethod()))
+                && ("/api/admin/coupons".equals(http.getServletPath()) || "/api/admin/payments".equals(http.getServletPath()))
+                && http.getContentType()!=null && http.getContentType().toLowerCase(java.util.Locale.ROOT).startsWith("application/x-www-form-urlencoded")) {
+            http.setCharacterEncoding("UTF-8");
+            supplied=http.getParameter("csrfToken");
+        }
         if (!(expected instanceof String token) || supplied == null || !constantTime(token, supplied)
                 || !AuthServletSupport.sameOriginIfPresent(http)) {
             HttpServletResponse out = (HttpServletResponse) response;

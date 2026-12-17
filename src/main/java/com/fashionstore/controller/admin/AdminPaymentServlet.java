@@ -1,0 +1,40 @@
+package com.fashionstore.controller.admin;
+import com.fashionstore.controller.ServletSupport;
+import com.fashionstore.controller.auth.AuthServletSupport;
+import com.fashionstore.exception.BusinessException;
+import com.fashionstore.service.PaymentService;
+import jakarta.servlet.ServletException;
+import jakarta.servlet.annotation.WebServlet;
+import jakarta.servlet.http.*;
+import java.io.IOException;
+@WebServlet("/api/admin/payments")
+public final class AdminPaymentServlet extends HttpServlet {
+    private PaymentService service;
+    @Override public void init()throws ServletException{service=new PaymentService(ServletSupport.transactionManager(getServletContext()));}
+    @Override protected void doGet(HttpServletRequest r,HttpServletResponse w)throws IOException,ServletException{
+        AdminApiSupport.actor(r);
+        try{
+            if(r.getParameter("orderId")!=null){
+                long id=ServletSupport.positiveLong(r,"orderId");
+                r.setAttribute("orderId",id);r.setAttribute("payment",service.get(id));
+            }
+            render(r,w,200,null);
+        }catch(BusinessException e){render(r,w,e.status(),e.getMessage());}
+        catch(IllegalArgumentException e){render(r,w,400,e.getMessage());}
+    }
+    @Override protected void doPost(HttpServletRequest r,HttpServletResponse w)throws IOException,ServletException{
+        var actor=AdminApiSupport.actor(r);
+        try{
+            if(!"collect".equals(r.getParameter("action")))throw new IllegalArgumentException("Invalid action");
+            long id=ServletSupport.positiveLong(r,"orderId");
+            service.recordCodCollected(id,actor.staffId());
+            ServletSupport.redirect(r,w,"/api/admin/payments?orderId="+id);
+        }catch(BusinessException e){render(r,w,e.status(),e.getMessage());}
+        catch(IllegalArgumentException e){render(r,w,400,e.getMessage());}
+    }
+    private void render(HttpServletRequest r,HttpServletResponse w,int status,String error)throws IOException,ServletException{
+        w.setStatus(status);w.setHeader("Cache-Control","no-store");
+        r.setAttribute("error",error);r.setAttribute("csrfToken",AuthServletSupport.getCsrfToken(r));
+        r.getRequestDispatcher("/WEB-INF/views/admin/commerce/payment.jsp").forward(r,w);
+    }
+}

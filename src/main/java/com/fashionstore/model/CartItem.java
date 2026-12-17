@@ -6,6 +6,10 @@ public class CartItem {
 
     private ProductVariant product;
     private int quantity;
+    private int availableQuantity;
+
+    public int getAvailableQuantity() { return availableQuantity; }
+    public void setAvailableQuantity(int quantity) { availableQuantity = quantity; }
 
     public CartItem() {
     }
