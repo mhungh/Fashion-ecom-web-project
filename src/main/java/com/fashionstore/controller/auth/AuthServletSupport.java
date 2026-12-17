@@ -3,6 +3,7 @@ package com.fashionstore.controller.auth;
 
 import com.fashionstore.dto.CustomerSession;
 import com.fashionstore.dto.SessionUser;
+import com.fashionstore.model.*;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpSession;
 
@@ -71,36 +72,50 @@ public final class AuthServletSupport {
         return expected.equals(origin);
     }
 
+    public static CustomerSession customer(HttpServletRequest request) {
+        HttpSession session=request.getSession(false);
+        if(session==null||session.getAttribute(SessionUser.SESSION_KEY)!=null)return null;
+        return session.getAttribute(CustomerSession.SESSION_KEY) instanceof CustomerSession c?c:null;
+    }
+
+    public static SessionUser staff(HttpServletRequest request) {
+        HttpSession session=request.getSession(false);
+        if(session==null||session.getAttribute(CustomerSession.SESSION_KEY)!=null)return null;
+        return session.getAttribute(SessionUser.SESSION_KEY) instanceof SessionUser s?s:null;
+    }
+
     public static long getUserId(HttpServletRequest request) {
-        HttpSession session = request.getSession(false);
-
-        if (session == null) {
-            return 0;
-        }
-
-        Object customer = session.getAttribute(CustomerSession.SESSION_KEY);
-
-        if (customer instanceof CustomerSession principal) {
-            return principal.customerId();
-        }
-
-        Object staff = session.getAttribute(SessionUser.SESSION_KEY);
-
-        if (staff instanceof SessionUser principal) {
-            return principal.userId();
-        }
-
-        return 0;
+        CustomerSession c=customer(request);
+        SessionUser s=staff(request);
+        return c!=null?c.customerId():s!=null?s.userId():0;
     }
 
     public static long getCustomerId(HttpServletRequest request) {
-        HttpSession session = request.getSession(false);
-
-        if (session != null && session.getAttribute(CustomerSession.SESSION_KEY)
-                instanceof CustomerSession customer) {
-            return customer.customerId();
-        }
-
-        return 0;
+        CustomerSession c=customer(request);
+        return c==null?0:c.customerId();
     }
+
+    public static void establishSession(HttpServletRequest request,User user) {
+        if(!(user instanceof Customer)&&!(user instanceof Staff))throw new IllegalArgumentException("Invalid user type");
+        HttpSession old=request.getSession(false);
+        if(old!=null)old.invalidate();
+        HttpSession session=request.getSession(true);
+        session.setMaxInactiveInterval(30*60);
+        session.setAttribute(SessionUser.CSRF_KEY,createCsrfToken());
+        if(user instanceof Customer c){
+            session.setAttribute(CustomerSession.SESSION_KEY,new CustomerSession(c.getId(),c.getEmail(),c.getFullName(),c.getAuthVersion()));
+        }else if(user instanceof Staff s){
+            session.setAttribute(SessionUser.SESSION_KEY,new SessionUser(s.getId(),s.getId(),s.getRole(),s.getAuthVersion()));
+        }
+    }
+
+    /** Navigation hints only; protected paths still validate DB session/role. */
+    public static void navigation(HttpServletRequest request) {
+        request.setAttribute("isCustomer",customer(request)!=null);
+        request.setAttribute("isStaff",staff(request)!=null);
+    }
+
+    public static boolean htmlForm(HttpServletRequest request){return "1".equals(request.getParameter("view"));}
+    public static boolean textMode(HttpServletRequest request){return "text".equals(request.getParameter("format"));}
+    public static boolean tokenMode(HttpServletRequest request){return "token".equals(request.getParameter("format"));}
 }

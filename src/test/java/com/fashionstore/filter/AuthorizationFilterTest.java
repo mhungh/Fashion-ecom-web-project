@@ -22,5 +22,7 @@ class AuthorizationFilterTest {
             assertEquals(Set.of(StaffRole.ADMIN), AuthorizationFilter.rolesFor(route));
         }
         assertTrue(AuthorizationFilter.rolesFor("/api/admin/products-unknown").isEmpty());
+        assertEquals(Set.of(StaffRole.ADMIN,StaffRole.SALES_STAFF,StaffRole.INVENTORY_STAFF),AuthorizationFilter.rolesFor("/api/admin/home"));
+        assertEquals(Set.of(StaffRole.ADMIN),AuthorizationFilter.rolesFor("/api/admin/accounts/view"));
     }
 }

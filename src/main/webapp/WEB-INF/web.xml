@@ -5,6 +5,7 @@
          version="6.0">
     <display-name>Fashion Store</display-name>
     <session-config>
+        <session-timeout>30</session-timeout>
         <cookie-config>
             <http-only>true</http-only>
             <secure>true</secure>
@@ -19,11 +20,15 @@
         <filter-class>com.fashionstore.filter.ErrorHandlingFilter</filter-class>
     </filter>
     <filter-mapping><filter-name>errorHandling</filter-name><url-pattern>/api/admin/*</url-pattern></filter-mapping>
+    <filter-mapping><filter-name>errorHandling</filter-name><url-pattern>/auth/*</url-pattern></filter-mapping>
+    <filter-mapping><filter-name>errorHandling</filter-name><url-pattern>/customer/*</url-pattern></filter-mapping>
     <filter>
         <filter-name>authentication</filter-name>
         <filter-class>com.fashionstore.filter.AuthenticationFilter</filter-class>
     </filter>
     <filter-mapping><filter-name>authentication</filter-name><url-pattern>/api/admin/*</url-pattern></filter-mapping>
+    <filter-mapping><filter-name>authentication</filter-name><url-pattern>/customer/*</url-pattern></filter-mapping>
+    <filter-mapping><filter-name>authentication</filter-name><url-pattern>/auth/change-password</url-pattern></filter-mapping>
     <filter>
         <filter-name>authorization</filter-name>
         <filter-class>com.fashionstore.filter.AuthorizationFilter</filter-class>

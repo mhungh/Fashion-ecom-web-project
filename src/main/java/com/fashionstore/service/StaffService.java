@@ -38,28 +38,39 @@ public class StaffService {
         staff.setActive(true);
 
         return transactionManager.inTransaction(c -> {
+            staffDAO.lockAdministration(c);
             requireAdmin(c, adminId);
-
-            if (userDAO.findByEmail(c, normalizedEmail) != null) {
-                throw new IllegalArgumentException("Email already registered");
-            }
-
-            long id;
-
-            try {
-                id = userDAO.insert(c, staff);
-            } catch (SQLException e) {
-                if ("23505".equals(e.getSQLState())) {
-                    throw new IllegalArgumentException("Email already registered");
-                }
-                throw e;
-            }
-
-            staff.setId(id);
-            staffDAO.insert(c, staff);
-
-            return id;
+            return insertStaff(c, staff);
         });
+    }
+
+    /** Offline provisioning only; no servlet calls this method. Refuses even an inactive existing ADMIN. */
+    public long bootstrapFirstAdmin(String email,String password) {
+        String normalizedEmail=AuthService.normalizeEmail(email);
+        AuthService.validatePassword(password);
+        Staff staff=new Staff();
+        staff.setEmail(normalizedEmail);
+        staff.setPasswordHash(PasswordUtil.hashPassword(password));
+        staff.setRole(StaffRole.ADMIN);
+        staff.setActive(true);
+        return transactionManager.inTransaction(c->{
+            staffDAO.lockAdministration(c);
+            if(staffDAO.hasAdmin(c))throw new IllegalStateException("An ADMIN already exists; bootstrap is disabled");
+            return insertStaff(c,staff);
+        });
+    }
+
+    private long insertStaff(Connection c,Staff staff) throws SQLException {
+        if(userDAO.findByEmail(c,staff.getEmail())!=null)throw new IllegalArgumentException("Email already registered");
+        long id;
+        try { id=userDAO.insert(c,staff); }
+        catch(SQLException e) {
+            if("23505".equals(e.getSQLState()))throw new IllegalArgumentException("Email already registered");
+            throw e;
+        }
+        staff.setId(id);
+        staffDAO.insert(c,staff);
+        return id;
     }
 
     public List<Staff> list(long adminId, int limit, int offset) {
@@ -93,6 +104,7 @@ public class StaffService {
         }
 
         transactionManager.inTransaction(c -> {
+            staffDAO.lockAdministration(c);
             requireAdmin(c, adminId);
 
             if (!staffDAO.updateRole(c, staffId, role)) {
@@ -109,6 +121,7 @@ public class StaffService {
         }
 
         transactionManager.inTransaction(c -> {
+            staffDAO.lockAdministration(c);
             requireAdmin(c, adminId);
 
             if (staffDAO.findById(c, staffId) == null) {
@@ -124,7 +137,7 @@ public class StaffService {
     }
 
     static void requireAdmin(Connection c, long adminId) throws SQLException {
-        Staff admin = new StaffDAO().findById(c, adminId);
+        Staff admin = new StaffDAO().findByIdForShare(c, adminId);
 
         if (admin == null || !admin.isActive() || admin.getRole() != StaffRole.ADMIN) {
             throw new SecurityException("Admin permission required");

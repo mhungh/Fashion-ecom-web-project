@@ -16,6 +16,10 @@ public class AuthService {
     private final TransactionManager transactionManager;
     private final UserDAO userDAO = new UserDAO();
     private final CustomerDAO customerDAO = new CustomerDAO();
+    // Dummy verification for non-existent accounts; avoids cheap fast path for valid-format unknown emails.
+    private static final class DummyHash {
+        private static final String VALUE = PasswordUtil.hashPassword(java.util.UUID.randomUUID().toString());
+    }
 
     public AuthService(TransactionManager transactionManager) {
         this.transactionManager = transactionManager;
@@ -25,19 +29,14 @@ public class AuthService {
         String normalizedEmail = normalizeEmail(email);
         validatePassword(password);
 
-        if (fullName == null || fullName.isBlank() || fullName.trim().length() > 150) {
-            throw new IllegalArgumentException("Invalid full name");
-        }
-
-        if (phone != null && phone.trim().length() > 30) {
-            throw new IllegalArgumentException("Invalid phone");
-        }
+        String name=AccountValidation.required(fullName,150,"full name");
+        String telephone=AccountValidation.phone(phone);
 
         Customer customer = new Customer();
         customer.setEmail(normalizedEmail);
         customer.setPasswordHash(PasswordUtil.hashPassword(password));
-        customer.setFullName(fullName.trim());
-        customer.setPhone(phone == null ? null : phone.trim());
+        customer.setFullName(name);
+        customer.setPhone(telephone);
         customer.setActive(true);
 
         return transactionManager.inTransaction(c -> {
@@ -72,7 +71,8 @@ public class AuthService {
 
         User user = transactionManager.inTransaction(c -> userDAO.findByEmail(c, normalizedEmail));
 
-        if (user == null || !user.isActive() || !PasswordUtil.verifyPassword(password, user.getPasswordHash())) {
+        boolean passwordMatches=PasswordUtil.verifyPassword(password,user==null?DummyHash.VALUE:user.getPasswordHash());
+        if (user == null || !user.isActive() || !passwordMatches) {
             throw new IllegalArgumentException("Invalid email or password");
         }
 
@@ -81,13 +81,21 @@ public class AuthService {
     }
 
     public void changePassword(long userId, String email, String oldPassword, String newPassword) {
-        String normalizedEmail = normalizeEmail(email);
+        changePasswordInternal(userId, normalizeEmail(email), oldPassword, newPassword);
+    }
+
+    public void changePassword(long userId,String oldPassword,String newPassword) {
+        changePasswordInternal(userId,null,oldPassword,newPassword);
+    }
+
+    private void changePasswordInternal(long userId,String expectedEmail,String oldPassword,String newPassword) {
         validatePassword(newPassword);
+        if(newPassword.equals(oldPassword))throw new IllegalArgumentException("New password must differ from current password");
 
         transactionManager.inTransaction(c -> {
-            User user = userDAO.findByEmail(c, normalizedEmail);
+            User user = userDAO.findById(c,userId);
 
-            if (user == null || user.getId() != userId || !user.isActive()) {
+            if (user == null || user.getId() != userId || !user.isActive() || (expectedEmail!=null && !expectedEmail.equals(normalizeEmail(user.getEmail())))) {
                 throw new IllegalArgumentException("Invalid user");
             }
 
@@ -113,7 +121,7 @@ public class AuthService {
 
         String normalized = email.trim().toLowerCase(Locale.ROOT);
 
-        if (normalized.length() > 255 || !normalized.matches("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$")) {
+        if (normalized.length() > 255 || normalized.codePoints().anyMatch(Character::isISOControl) || !normalized.matches("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$")) {
             throw new IllegalArgumentException("Invalid email");
         }
 
@@ -121,7 +129,7 @@ public class AuthService {
     }
 
     static void validatePassword(String password) {
-        if (password == null || password.length() < 15 || password.length() > 128) {
+        if (password == null || password.length() < 15 || password.length() > 128 || password.isBlank()) {
             throw new IllegalArgumentException("Password must contain 15 to 128 characters");
         }
     }

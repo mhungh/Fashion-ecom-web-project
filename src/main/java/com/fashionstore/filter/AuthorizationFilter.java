@@ -24,6 +24,8 @@ public final class AuthorizationFilter implements Filter {
     }
 
     static Set<StaffRole> rolesFor(String path) {
+        if (path.equals("/api/admin/home")) return Set.of(StaffRole.ADMIN,StaffRole.SALES_STAFF,StaffRole.INVENTORY_STAFF);
+        if (path.equals("/api/admin/accounts/view")) return Set.of(StaffRole.ADMIN);
         if (path.equals("/api/admin/inventory") || path.equals("/api/admin/inventory/view"))
             return Set.of(StaffRole.ADMIN, StaffRole.INVENTORY_STAFF);
         if (path.equals("/api/admin/orders"))

@@ -1,11 +1,11 @@
-# Endpoints — snapshot sau Task 3
+# Endpoints — snapshot sau Task 4
 
 Các đường dẫn bên dưới là mapping servlet hiện có, tương đối với context path `/fashion-ecommerce`. Chưa phải API contract cuối cùng; chưa kiểm thử trên Tomcat thật.
 
 | Mapping | Method hiện có | Auth/phân quyền |
 |---|---|---|
-| /auth/login | GET token, POST login | Public; POST CSRF |
-| /auth/register | GET token, POST register | Public; POST CSRF |
+| /auth/login | GET JSP (format=token cho API), POST login | Public; POST CSRF |
+| /auth/register | GET JSP (format=token cho API), POST register | Public; POST CSRF |
 | /auth/logout | POST | Customer/Staff session, CSRF |
 | /auth/change-password | POST | Customer/Staff session, CSRF |
 | /customer/profile | GET, POST | Customer; kiểm tra active; ghi cần CSRF |
@@ -18,7 +18,7 @@ Các đường dẫn bên dưới là mapping servlet hiện có, tương đối
 | /api/admin/customers | GET, POST | ADMIN |
 | /api/admin/staff | GET, POST | ADMIN |
 
-Admin: AuthenticationFilter kiểm tra lại active/role thông qua DB, AuthorizationFilter dùng allowlist chính xác mapping, CsrfFilter bắt buộc header cho ghi. Endpoint admin mới phải cập nhật allowlist có chủ đích. Chưa có endpoint checkout/coupon/payment hoàn chỉnh. Task 4 phụ trách hoàn thiện giao diện auth/profile/address và hợp đồng HTTP.
+Admin: AuthenticationFilter kiểm tra lại active/role thông qua DB, AuthorizationFilter dùng allowlist chính xác mapping, CsrfFilter bắt buộc header cho ghi. Endpoint admin mới phải cập nhật allowlist có chủ đích. Chưa có endpoint checkout/coupon/payment hoàn chỉnh. Task 4 hoàn thiện JSP auth/profile/address và portal Staff; xác thực session version ở DB.
 
 
 | Mapping mới | Method | Quyền |
@@ -32,3 +32,11 @@ Admin: AuthenticationFilter kiểm tra lại active/role thông qua DB, Authoriz
 | /api/admin/product-images | GET productId, POST save/delete | ADMIN |
 
 Xem docs/catalog.md cho JSON body và hướng dẫn demo. Giữ nguyên /api/admin/inventory và view, thêm form điều chỉnh tồn kho.
+
+
+Task 4:
+- GET /auth/change-password: JSP (Customer/Staff); POST đổi theo ID session và CSRF.
+- GET /customer/profile, /customer/address: JSP; format=text giữ dạng cũ. GET /customer/address?new=1 hoặc ?edit=ID: form.
+- GET /api/admin/home: mọi Staff active có đúng role/version.
+- GET /api/admin/accounts/view: ADMIN; dùng API /api/admin/staff và /api/admin/customers hiện có.
+- Form HTML POST thêm view=1, trả 303 redirect khi thành công. Client API giữ POST không view=1 và plain text. Sau login token được rotate, gọi GET /auth/login?format=token nếu cần token cho client.

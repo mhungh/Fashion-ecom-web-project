@@ -3,9 +3,9 @@
 <!doctype html>
 <html lang="vi"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title><c:out value="${product.name}"/> | Fashion Store</title>
-<link rel="stylesheet" href="<c:url value='/assets/css/catalog.css'/>">
+<link rel="stylesheet" href="<c:url value='/assets/css/catalog.css'/>"><link rel="stylesheet" href="<c:url value='/assets/css/account.css'/>">
 <script defer src="<c:url value='/assets/js/catalog.js'/>"></script></head>
-<body><header class="site-header"><a class="brand" href="<c:url value='/store/catalog'/>">FASHION STORE</a><a href="<c:url value='/customer/cart'/>">Giỏ hàng</a></header>
+<body><header class="site-header"><a class="brand" href="<c:url value='/store/catalog'/>">FASHION STORE</a><%@ include file="/WEB-INF/views/fragments/account-nav.jspf" %></header>
 <main class="container"><a class="back" href="<c:url value='/store/catalog'/>">← Bộ sưu tập</a>
 <div class="detail-grid">
   <section class="gallery" aria-label="Ảnh sản phẩm">
@@ -23,7 +23,7 @@
       <p class="price" id="variant-price"></p><p id="variant-stock" aria-live="polite"></p>
       <label>Số lượng<input id="quantity" type="number" name="quantity" min="1" value="1" required></label>
       <c:choose><c:when test="${isCustomer}"><button id="add-cart" type="submit" disabled>Thêm vào giỏ hàng</button></c:when>
-      <c:otherwise><p class="notice">Cần đăng nhập bằng tài khoản Customer để thêm vào giỏ.</p></c:otherwise></c:choose>
+      <c:otherwise><p class="notice"><a class="inline-link" href="<c:url value='/auth/login'/>">Đăng nhập</a> bằng tài khoản Customer để thêm vào giỏ.</p></c:otherwise></c:choose>
       <p id="cart-result" role="status"></p>
     </form>
   </section>

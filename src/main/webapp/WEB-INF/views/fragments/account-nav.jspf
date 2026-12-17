@@ -1,0 +1,11 @@
+<nav class="account-nav" aria-label="Điều hướng">
+  <a href="<c:url value='/store/catalog'/>">Sản phẩm</a>
+  <c:choose>
+    <c:when test="${isCustomer}">
+      <a href="<c:url value='/customer/cart'/>">Giỏ hàng</a>
+      <a href="<c:url value='/customer/profile'/>">Tài khoản</a>
+    </c:when>
+    <c:when test="${isStaff}"><a href="<c:url value='/api/admin/home'/>">Quản trị</a></c:when>
+    <c:otherwise><a href="<c:url value='/auth/login'/>">Đăng nhập</a><a href="<c:url value='/auth/register'/>">Đăng ký</a></c:otherwise>
+  </c:choose>
+</nav>

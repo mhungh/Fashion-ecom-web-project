@@ -39,6 +39,14 @@ public final class ServletSupport {
         }
     }
 
+    /** Redirect only to a server-chosen context-relative route (POST/redirect/GET). */
+    public static void redirect(HttpServletRequest request,HttpServletResponse response,String path) {
+        if(!path.startsWith("/")||path.startsWith("//")||path.contains("\r")||path.contains("\n"))
+            throw new IllegalArgumentException("Invalid route");
+        response.setStatus(HttpServletResponse.SC_SEE_OTHER);
+        response.setHeader("Location",request.getContextPath()+path);
+    }
+
     public static void text(HttpServletResponse response, int status, String message) throws IOException {
         response.setStatus(status);
         response.setContentType("text/plain;charset=UTF-8");

@@ -30,13 +30,21 @@ public class StaffDAO {
     public Staff findById(Connection c, long id)
             throws SQLException {
 
+        return find(c,id,false);
+    }
+
+    public Staff findByIdForShare(Connection c,long id) throws SQLException {
+        return find(c,id,true);
+    }
+
+    private Staff find(Connection c,long id,boolean lock) throws SQLException {
         String sql = """
                 SELECT u.id, u.email, u.password_hash,
-                       u.is_active, s.role
+                       u.is_active, u.auth_version, s.role
                 FROM users u
                 JOIN staff s ON u.id = s.user_id
                 WHERE u.id = ?
-                """;
+                """ + (lock ? " FOR SHARE OF u,s" : "");
 
         try (PreparedStatement ps = c.prepareStatement(sql)) {
 
@@ -51,6 +59,18 @@ public class StaffDAO {
                 return null;
             }
         }
+    }
+
+    /** Serialize staff lifecycle operations including first-admin provisioning. */
+    public void lockAdministration(Connection c) throws SQLException {
+        try (PreparedStatement s=c.prepareStatement("SELECT pg_advisory_xact_lock(427391,4)")) {
+            s.execute();
+        }
+    }
+
+    public boolean hasAdmin(Connection c) throws SQLException {
+        try(PreparedStatement s=c.prepareStatement("SELECT EXISTS(SELECT 1 FROM staff WHERE role='ADMIN')");
+            ResultSet r=s.executeQuery()) { r.next(); return r.getBoolean(1); }
     }
 
     public boolean updateRole(Connection c, long id,

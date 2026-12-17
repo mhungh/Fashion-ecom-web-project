@@ -41,23 +41,16 @@ public class CustomerService {
     }
 
     public void updateProfile(long customerId, String fullName, String phone) {
-        if (fullName == null || fullName.isBlank() || fullName.trim().length() > 150) {
-            throw new IllegalArgumentException("Invalid full name");
-        }
-
-        if (phone != null && phone.trim().length() > 30) {
-            throw new IllegalArgumentException("Invalid phone");
-        }
+        String name=AccountValidation.required(fullName,150,"full name");
+        String telephone=AccountValidation.phone(phone);
 
         transactionManager.inTransaction(c -> {
+            if (!customerDAO.lockActiveCustomer(c, customerId))
+                throw new IllegalArgumentException("Customer not found or inactive");
             Customer customer = customerDAO.findById(c, customerId);
 
-            if (customer == null || !customer.isActive()) {
-                throw new IllegalArgumentException("Customer not found or inactive");
-            }
-
-            customer.setFullName(fullName.trim());
-            customer.setPhone(phone == null ? null : phone.trim());
+            customer.setFullName(name);
+            customer.setPhone(telephone);
 
             if (!customerDAO.update(c, customer)) {
                 throw new IllegalStateException("Cannot update customer");

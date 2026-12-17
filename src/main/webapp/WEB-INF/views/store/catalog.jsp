@@ -6,9 +6,9 @@
 <html lang="vi">
 <head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Bộ sưu tập | Fashion Store</title>
-<link rel="stylesheet" href="<c:url value='/assets/css/catalog.css'/>"></head>
+<link rel="stylesheet" href="<c:url value='/assets/css/catalog.css'/>"><link rel="stylesheet" href="<c:url value='/assets/css/account.css'/>"></head>
 <body>
-<header class="site-header"><a class="brand" href="<c:url value='/store/catalog'/>">FASHION STORE</a><nav><a href="<c:url value='/customer/cart'/>">Giỏ hàng</a></nav></header>
+<header class="site-header"><a class="brand" href="<c:url value='/store/catalog'/>">FASHION STORE</a><%@ include file="/WEB-INF/views/fragments/account-nav.jspf" %></header>
 <main class="container">
   <div class="intro"><h1>Khám phá bộ sưu tập</h1><p>Tìm sản phẩm phù hợp với phong cách của bạn.</p></div>
   <form method="get" action="<c:url value='/store/catalog'/>" class="filters">

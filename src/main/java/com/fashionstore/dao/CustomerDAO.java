@@ -32,7 +32,7 @@ public class CustomerDAO {
 
         String sql = """
                 SELECT u.id, u.email, u.password_hash,
-                       u.is_active, cu.full_name, cu.phone
+                       u.is_active, u.auth_version, cu.full_name, cu.phone
                 FROM users u
                 JOIN customers cu ON u.id = cu.user_id
                 WHERE u.id = ?
@@ -74,7 +74,7 @@ public class CustomerDAO {
 
     public List<Customer> findAll(Connection c, int limit, int offset) throws SQLException {
         String sql = """
-                SELECT u.id, u.email, u.is_active, cu.full_name, cu.phone
+                SELECT u.id, u.email, u.is_active, u.auth_version, cu.full_name, cu.phone
                 FROM users u JOIN customers cu ON u.id = cu.user_id
                 ORDER BY u.id LIMIT ? OFFSET ?
                 """;

@@ -1,4 +1,4 @@
-# Kiến trúc — sau Task 3
+# Kiến trúc — sau Task 4
 
 ## Hiện trạng
 
@@ -21,3 +21,8 @@ Một phần DAO/service và transition đã tồn tại; các quyết định n
 ## Catalog/Inventory (Task 3)
 
 Category -> Product -> ProductVariant; Product -> ProductImage. Product/variant/category không xóa cứng. SKU nằm ở variant, on_hand/reserved ở inventory_items. ProductService tạo variant và stock zero trong cùng transaction. CatalogService nối vào CartService.CatalogAccess, chỉ add/update khi variant và product active và đủ khả dụng tại thời điểm kiểm tra. Cart không giữ tồn. InventoryService.reserve khóa parent và variant đang bán, sau đó conditional UPDATE stock; các giao dịch checkout nhiều SKU phải dùng thứ tự ổn định, revalidate giá và tồn trong cùng transaction (Task 5).
+
+
+## Auth / account (Task 4)
+
+AuthServletSupport tạo đúng một CustomerSession hoặc SessionUser sau login, invalidate session cũ và tạo CSRF token mới. AuthenticationFilter dùng chung xác minh role/active/auth_version từ DB trên /customer/*, /api/admin/* và /auth/change-password. Auth version tăng bởi trigger V006 khi đổi password, role, trạng thái; session cũ không hợp lệ ở request được bảo vệ kế tiếp. AuthorizationFilter deny-by-default các endpoint admin chưa được liệt kê. Customer ID lấy từ session; địa chỉ DAO luôn WHERE id AND customer_id; mutation khóa customer và giữ unique default. Staff management chỉ ADMIN, serialize lifecycle bằng advisory transaction lock, không tự đổi role/active. AdminBootstrap chỉ CLI offline chạy khi chưa có row ADMIN.

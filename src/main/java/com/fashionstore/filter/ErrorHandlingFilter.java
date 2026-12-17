@@ -23,7 +23,7 @@ public final class ErrorHandlingFilter implements Filter {
         } catch (JacksonException | IllegalArgumentException e) {
             write((HttpServletResponse) response, 400, "Malformed request");
         } catch (Exception e) {
-            LOG.log(Level.SEVERE, "Admin API request failed", e);
+            LOG.log(Level.SEVERE, "Application request failed", e);
             write((HttpServletResponse) response, 500, "Internal server error");
         }
     }

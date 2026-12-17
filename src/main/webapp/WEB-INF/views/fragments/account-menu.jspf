@@ -1,0 +1,12 @@
+<nav class="account-menu" aria-label="Quản lý tài khoản">
+  <c:if test="${isCustomer}">
+    <a href="<c:url value='/customer/profile'/>">Hồ sơ</a>
+    <a href="<c:url value='/customer/address'/>">Sổ địa chỉ</a>
+  </c:if>
+  <c:if test="${isStaff}"><a href="<c:url value='/api/admin/home'/>">Khu vực Staff</a></c:if>
+  <a href="<c:url value='/auth/change-password'/>">Đổi mật khẩu</a>
+  <form method="post" action="<c:url value='/auth/logout'/>">
+    <input type="hidden" name="view" value="1"><input type="hidden" name="csrfToken" value="<c:out value='${csrfToken}'/>">
+    <button class="secondary" type="submit">Đăng xuất</button>
+  </form>
+</nav>

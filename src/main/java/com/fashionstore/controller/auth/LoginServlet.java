@@ -1,74 +1,50 @@
-
 package com.fashionstore.controller.auth;
 
 import com.fashionstore.controller.ServletSupport;
-import com.fashionstore.dto.CustomerSession;
-import com.fashionstore.dto.SessionUser;
-import com.fashionstore.model.Customer;
-import com.fashionstore.model.Staff;
-import com.fashionstore.model.User;
+import com.fashionstore.model.*;
 import com.fashionstore.service.AuthService;
+import com.fashionstore.util.AttemptLimiter;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.annotation.WebServlet;
 import jakarta.servlet.http.*;
-
 import java.io.IOException;
+import java.time.Duration;
 
 @WebServlet("/auth/login")
-public class LoginServlet extends HttpServlet {
+public final class LoginServlet extends HttpServlet {
+    private AuthService auth;
+    private final AttemptLimiter limiter=new AttemptLimiter(10,10000,Duration.ofMinutes(5));
 
-    private AuthService authService;
-
-    @Override
-    public void init() throws ServletException {
-        authService = new AuthService(ServletSupport.transactionManager(getServletContext()));
+    @Override public void init()throws ServletException{auth=new AuthService(ServletSupport.transactionManager(getServletContext()));}
+    @Override protected void doGet(HttpServletRequest r,HttpServletResponse w)throws IOException,ServletException{
+        w.setHeader("Cache-Control","no-store");
+        if(AuthServletSupport.tokenMode(r)){ServletSupport.text(w,200,AuthServletSupport.getCsrfToken(r));return;}
+        render(r,w,200,null);
     }
-
-    @Override
-    protected void doGet(HttpServletRequest request, HttpServletResponse response) throws IOException {
-        response.setHeader("Cache-Control", "no-store");
-        ServletSupport.text(response, 200, AuthServletSupport.getCsrfToken(request));
+    @Override protected void doPost(HttpServletRequest r,HttpServletResponse w)throws IOException,ServletException{
+        r.setCharacterEncoding("UTF-8");w.setHeader("Cache-Control","no-store");
+        if(!AuthServletSupport.validCsrf(r)){fail(r,w,403,"Phiên biểu mẫu đã hết hạn. Vui lòng thử lại.");return;}
+        if(!limiter.allow(r.getRemoteAddr())){
+            w.setHeader("Retry-After","300");
+            fail(r,w,429,"Quá nhiều lần thử. Vui lòng thử lại sau vài phút.");return;
+        }
+        try{
+            User user=auth.login(r.getParameter("email"),r.getParameter("password"));
+            AuthServletSupport.establishSession(r,user);
+            if(AuthServletSupport.htmlForm(r))
+                ServletSupport.redirect(r,w,user instanceof Staff?"/api/admin/home":"/store/catalog");
+            else ServletSupport.text(w,200,user instanceof Staff?"Staff login successful":"Customer login successful");
+        }catch(IllegalArgumentException e){fail(r,w,401,"Email hoặc mật khẩu không hợp lệ.");}
     }
-
-    @Override
-    protected void doPost(HttpServletRequest request, HttpServletResponse response) throws IOException {
-        request.setCharacterEncoding("UTF-8");
-        response.setHeader("Cache-Control", "no-store");
-
-        if (!AuthServletSupport.validCsrf(request)) {
-            ServletSupport.text(response, 403, "Invalid CSRF token");
-            return;
-        }
-
-        String email = request.getParameter("email");
-        String password = request.getParameter("password");
-
-        try {
-            User user = authService.login(email, password);
-
-            HttpSession oldSession = request.getSession(false);
-
-            if (oldSession != null) {
-                oldSession.invalidate();
-            }
-
-            HttpSession session = request.getSession(true);
-            session.setMaxInactiveInterval(30 * 60);
-            session.setAttribute(SessionUser.CSRF_KEY, AuthServletSupport.createCsrfToken());
-
-            if (user instanceof Customer customer) {
-                CustomerSession principal = new CustomerSession(customer.getId(), customer.getEmail(), customer.getFullName());
-                session.setAttribute(CustomerSession.SESSION_KEY, principal);
-                ServletSupport.text(response, 200, "Customer login successful");
-            } else if (user instanceof Staff staff) {
-                SessionUser principal = new SessionUser(staff.getId(), staff.getId(), staff.getRole());
-                session.setAttribute(SessionUser.SESSION_KEY, principal);
-                ServletSupport.text(response, 200, "Staff login successful");
-            }
-
-        } catch (IllegalArgumentException e) {
-            ServletSupport.text(response, 401, "Invalid email or password");
-        }
+    private void fail(HttpServletRequest r,HttpServletResponse w,int code,String message)throws IOException,ServletException{
+        if(AuthServletSupport.htmlForm(r))render(r,w,code,message);else ServletSupport.text(w,code,message);
+    }
+    private void render(HttpServletRequest r,HttpServletResponse w,int code,String error)throws IOException,ServletException{
+        w.setStatus(code);r.setAttribute("csrfToken",AuthServletSupport.getCsrfToken(r));r.setAttribute("error",error);
+        if("1".equals(r.getParameter("registered")))r.setAttribute("notice","Đăng ký thành công. Hãy đăng nhập.");
+        else if("1".equals(r.getParameter("changed")))r.setAttribute("notice","Đã đổi mật khẩu. Hãy đăng nhập lại.");
+        String email=r.getParameter("email");
+        if(email!=null&&email.length()<=255)r.setAttribute("email",email);
+        r.getRequestDispatcher("/WEB-INF/views/auth/login.jsp").forward(r,w);
     }
 }
-

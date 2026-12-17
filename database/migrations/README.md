@@ -9,6 +9,7 @@
 | 004 | `database/migrations/V004__catalog_schema.sql` | Category/Product/Variant/Image và unique/check/index |
 | Kiểm tra | `database/checks/02_catalog_preflight.sql` | Read-only: đếm variant/SKU thiếu hoặc sai |
 | 005 | `database/migrations/V005__catalog_references.sql` | FK inventory/cart/order -> variant, bổ sung stock 0 cho variant còn thiếu |
+| 006 | `database/migrations/V006__auth_session_version.sql` | Unique email chuẩn hóa; auth_version và trigger cho password/active/role |
 
 Chạy theo thứ tự trên branch mới; đối với branch đã có 001/002, xác nhận đúng cấu trúc rồi chạy preflight và 003. Mỗi script cập nhật chạy trong transaction riêng với `psql -X -v ON_ERROR_STOP=1 --single-transaction`. Không dùng `DROP`, `TRUNCATE` hoặc reset DB dùng chung. 003 có thể chạy lại trên chính schema đã áp dụng; nếu có bản ghi mồ côi, toàn bộ 003 phải rollback. Không sửa lịch sử hoặc tạo user giả để làm constraint pass.
 
@@ -22,3 +23,8 @@ Chưa thêm bảng coupon, payment và FK tương ứng; không quyết định 
 Chạy 004 trước, **dừng ở preflight** nếu có inventory/cart/order_item trỏ đến variant chưa tồn tại hoặc SKU không khớp. Nhóm cần nhập catalog thật và giữ đúng ID/SKU theo nguồn dữ liệu, đồng bộ identity sequence nếu nhập ID thủ công (DB owner kiểm tra, không reset về giá trị nhỏ hơn max ID). Chỉ chạy 005 khi preflight bằng 0. 005 validate FK và tạo stock 0 cho variant chưa có inventory row; không cập nhật/xóa dữ liệu tồn hiện có. Mỗi bước trong transaction riêng; không deactive/tạo dữ liệu giả để qua constraint. Không chạy migration trực tiếp production khi chưa backup, review và test branch.
 
 Ứng dụng tạo variant và stock trong cùng transaction; unique/FK chặn stock trùng hoặc ghép sai SKU. Insert trực tiếp vào catalog bên ngoài ứng dụng có thể thiếu stock; hạn chế quyền DML và dùng service hoặc migration đã duyệt. Không tạo Warehouse.
+
+
+## Auth version (Task 4)
+
+Trước V006, kiểm tra lại 01_preflight (đặc biệt email trùng không phân biệt hoa thường và user không có đúng một subtype). Không merge/xóa tài khoản hoặc đổi hash tự động. Unique index trên lower(btrim(email)) chặn trùng; nếu có duplicate migration rollback. V006 thêm version 1 cho tài khoản cũ và trigger tăng khi đổi password_hash, is_active hoặc role Staff. Triển khai cùng bản WAR Task 4 sau test branch và backup; session Task 3/version 0 không còn hợp lệ. Restart Tomcat, đăng nhập lại. Giữ nguyên các tài khoản và dữ liệu nghiệp vụ.

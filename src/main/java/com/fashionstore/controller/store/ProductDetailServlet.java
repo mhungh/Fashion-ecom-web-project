@@ -15,6 +15,8 @@ public final class ProductDetailServlet extends HttpServlet {
     @Override public void init()throws ServletException{service=new CatalogService(ServletSupport.transactionManager(getServletContext()));}
     @Override protected void doGet(HttpServletRequest r,HttpServletResponse w)throws IOException,ServletException{
         try{
+            AuthServletSupport.navigation(r);
+            w.setHeader("Cache-Control","no-store");
             var detail=service.detail(ServletSupport.positiveLong(r,"id"));
             r.setAttribute("product",detail.product()); r.setAttribute("variants",detail.variants()); r.setAttribute("images",detail.images());
             boolean customer=AuthServletSupport.getCustomerId(r)>0;

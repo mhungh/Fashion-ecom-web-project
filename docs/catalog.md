@@ -2,11 +2,11 @@
 
 ## Chạy thử
 
-1. Thực hiện migration 001, 002, 003, 004, preflight catalog, 005 như docs/database-setup.md (dùng branch dev/test).
+1. Thực hiện migration 001, 002, 003, 004, preflight catalog, 005, 006 như docs/database-setup.md (dùng branch dev/test).
 2. Cấu hình env Neon theo Task 2, chạy mvn test, mvn verify trên test DB riêng, mvn package; deploy WAR lên Tomcat 10.1/HTTPS.
 3. Truy cập `/fashion-ecommerce/store/catalog` (điều chỉnh context path theo WAR). Dùng tài khoản ADMIN đã được nhóm cấp và session đăng nhập hiện có để mở `/fashion-ecommerce/api/admin/catalog/view`.
 4. Tạo category → tạo product (active hoặc nháp) → tạo SKU màu/size/giá → nhập tồn tại `/api/admin/inventory/view` → thêm URL ảnh HTTPS. Nếu sản phẩm đang ẩn, bật active khi sẵn sàng.
-5. Mở catalog, tìm theo tên/mô tả, lọc category, chọn sản phẩm và biến thể; đăng nhập Customer để thêm cart. Hiện cart trả text như module Task 2. Giao diện auth/session đầy đủ và bootstrap ADMIN đầu tiên thuộc tác vụ 4; bản này không tạo mật khẩu hoặc tài khoản mặc định. Nếu chưa có ADMIN, nhóm cần cấp tài khoản hợp lệ bằng quy trình quản trị, không bỏ qua filter.
+5. Mở catalog, tìm theo tên/mô tả, lọc category, chọn sản phẩm và biến thể; đăng nhập Customer để thêm cart. Hiện cart trả text như module Task 2. Task 4 đã có auth JSP và CLI bootstrap ADMIN đầu tiên (docs/auth-account.md); không có tài khoản mặc định. Cart vẫn trả text cho đến khi hoàn thiện UI giỏ/checkout.
 
 ### Quy tắc đã áp dụng
 

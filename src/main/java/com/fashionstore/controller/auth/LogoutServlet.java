@@ -26,6 +26,7 @@ public class LogoutServlet extends HttpServlet {
         }
 
         session.invalidate();
-        ServletSupport.text(response, 200, "Logout successful");
+        if(AuthServletSupport.htmlForm(request))ServletSupport.redirect(request,response,"/auth/login");
+        else ServletSupport.text(response, 200, "Logout successful");
     }
 }

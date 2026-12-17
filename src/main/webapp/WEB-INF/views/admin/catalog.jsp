@@ -6,7 +6,7 @@
 <link rel="stylesheet" href="<c:url value='/assets/css/catalog-admin.css'/>">
 <script defer src="<c:url value='/assets/js/catalog-admin.js'/>"></script></head>
 <body>
-<header class="site-header"><a class="brand" href="<c:url value='/api/admin/catalog/view'/>">FASHION STORE / ADMIN</a><nav><a href="<c:url value='/store/catalog'/>">Cửa hàng</a> · <a href="<c:url value='/api/admin/inventory/view'/>">Tồn kho</a></nav></header>
+<header class="site-header"><a class="brand" href="<c:url value='/api/admin/catalog/view'/>">FASHION STORE / ADMIN</a><nav><a href="<c:url value='/api/admin/home'/>">Khu vực Staff</a> · <a href="<c:url value='/store/catalog'/>">Cửa hàng</a> · <a href="<c:url value='/api/admin/inventory/view'/>">Tồn kho</a></nav></header>
 <main id="admin-catalog" class="container admin" data-base="<c:url value='/api/admin/'/>" data-csrf="<c:out value='${csrfToken}'/>">
 <h1>Quản trị catalog</h1><p id="status" role="status" aria-live="polite"></p>
 <div class="admin-grid">

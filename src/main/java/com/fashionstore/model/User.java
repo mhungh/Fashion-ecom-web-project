@@ -5,6 +5,7 @@ public abstract class User {
     private String email;
     private String passwordHash;
     private boolean active = true;
+    private long authVersion;
 
     public User() {
     }
@@ -32,6 +33,10 @@ public abstract class User {
     public void setPasswordHash(String passwordHash) {
         this.passwordHash = passwordHash;
     }
+
+    public long getAuthVersion() { return authVersion; }
+
+    public void setAuthVersion(long authVersion) { this.authVersion = authVersion; }
 
     public boolean isActive() {
         return active;

@@ -1,6 +1,7 @@
 package com.fashionstore.controller.store;
 
 import com.fashionstore.controller.*;
+import com.fashionstore.controller.auth.AuthServletSupport;
 import com.fashionstore.exception.BusinessException;
 import com.fashionstore.service.CatalogService;
 import jakarta.servlet.ServletException;
@@ -14,6 +15,8 @@ public final class CatalogServlet extends HttpServlet {
     @Override public void init()throws ServletException{service=new CatalogService(ServletSupport.transactionManager(getServletContext()));}
     @Override protected void doGet(HttpServletRequest r,HttpServletResponse w)throws IOException,ServletException{
         try{
+            AuthServletSupport.navigation(r);
+            w.setHeader("Cache-Control","no-store");
             String q=r.getParameter("q"); Long category=CatalogHttp.optionalId(r,"category");
             int page=CatalogHttp.integer(r,"page",1);
             var result=service.page(q,category,page,12);

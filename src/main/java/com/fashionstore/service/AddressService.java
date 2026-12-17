@@ -136,18 +136,9 @@ public class AddressService {
             throw new IllegalArgumentException("Address is required");
         }
 
-        validateField(address.getStreet(), 255, "street");
-        validateField(address.getWard(), 100, "ward");
-        validateField(address.getCity(), 100, "city");
-
-        if (address.getDistrict() != null && address.getDistrict().length() > 100) {
-            throw new IllegalArgumentException("Invalid district");
-        }
-    }
-
-    private void validateField(String value, int maxLength, String field) {
-        if (value == null || value.isBlank() || value.length() > maxLength) {
-            throw new IllegalArgumentException("Invalid " + field);
-        }
+        address.setStreet(AccountValidation.required(address.getStreet(),255,"street"));
+        address.setWard(AccountValidation.required(address.getWard(),100,"ward"));
+        address.setCity(AccountValidation.required(address.getCity(),100,"city"));
+        address.setDistrict(AccountValidation.optional(address.getDistrict(),100,"district"));
     }
 }

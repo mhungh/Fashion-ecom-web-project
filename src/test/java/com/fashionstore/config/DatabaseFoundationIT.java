@@ -26,6 +26,7 @@ class DatabaseFoundationIT {
     private static HikariDataSource control;
     private static HikariDataSource isolated;
     private static TransactionManager tx;
+    private static long initialAdmin;
     private static final String SCHEMA = "it_fashion_" + UUID.randomUUID().toString().replace("-", "");
     private static boolean schemaCreated;
     private static final String PASSWORD = "synthetic-password-for-IT-only";
@@ -79,6 +80,8 @@ class DatabaseFoundationIT {
         apply("database/migrations/V003__order_user_references.sql");
         apply("database/migrations/V004__catalog_schema.sql");
         apply("database/migrations/V005__catalog_references.sql");
+        apply("database/migrations/V006__auth_session_version.sql");
+        initialAdmin=new com.fashionstore.service.StaffService(tx).bootstrapFirstAdmin("bootstrap-"+UUID.randomUUID()+"@example.invalid",PASSWORD);
     }
 
     private static String endpoint(URI uri) {
@@ -191,6 +194,14 @@ class DatabaseFoundationIT {
 
     @Test void concurrentReservationsAndStockInvariants() throws Exception {
         CatalogInventoryChecks.concurrentReservations(tx);
+    }
+
+    @Test void accountPermissionsAndVersionRevocation() {
+        AccountChecks.permissions(tx,initialAdmin);
+    }
+
+    @Test void profileAddressOwnershipAndConcurrentDefault() throws Exception {
+        AccountChecks.addresses(tx);
     }
 
     private static long insertOrder(Connection c, long customerId) throws SQLException {

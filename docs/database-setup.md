@@ -42,6 +42,9 @@ psql -X -W -v ON_ERROR_STOP=1 --single-transaction -f database/migrations/V004__
 psql -X -W -v ON_ERROR_STOP=1 -f database/checks/02_catalog_preflight.sql
 # Chỉ tiếp tục khi preflight = 0, đã đối chiếu dữ liệu catalog thật:
 psql -X -W -v ON_ERROR_STOP=1 --single-transaction -f database/migrations/V005__catalog_references.sql
+# Kiểm tra lại 01_preflight; xử lý email/subtype dữ liệu cũ trước V006:
+psql -X -W -v ON_ERROR_STOP=1 -f database/checks/01_preflight.sql
+psql -X -W -v ON_ERROR_STOP=1 --single-transaction -f database/migrations/V006__auth_session_version.sql
 ```
 
 Branch đã có schema 001/002: kiểm tra phiên bản và cấu trúc thật trước, chạy preflight rồi migration 003; không chạy lại baseline một cách mù quáng (baseline có đoạn import payment cũ). Nếu tìm thấy orphan/mismatch, dừng lại và xác minh mapping với người phụ trách; không xóa khách hàng/order/history để ép constraint thành công. Nếu validation fail, 003 rollback toàn bộ; không tự sửa dữ liệu.
@@ -72,9 +75,9 @@ Không có `RUN_DB_TESTS=true`: Failsafe đánh dấu DB IT là skipped, không 
 
 ## 5. Deploy và auth
 
-- Dùng Tomcat 10.1, JDK 17+, HTTPS, cookie Secure/HttpOnly và UTF-8; lấy CSRF token từ GET /auth/login rồi gửi trong header X-CSRF-Token hoặc trường form (không gửi trong URL).
+- Dùng Tomcat 10.1, JDK 17+, HTTPS, cookie Secure/HttpOnly và UTF-8; lấy CSRF token cho API từ GET /auth/login?format=token rồi gửi trong header X-CSRF-Token hoặc trường form (không gửi trong URL).
 - Login tạo session mới và CSRF token mới; sau login lấy token mới. Admin API chỉ chấp nhận token ở header. Các request có Origin phải đúng origin ứng dụng; nếu có reverse proxy, cấu hình Tomcat scheme/host/port đúng và chỉ tin proxy được quản trị.
-- Catalog/cart đã nối dữ liệu thật từ Task 3; checkout, payment, coupon và giao diện auth/cart hoàn chỉnh vẫn thuộc tác vụ sau.
+- Catalog/cart đã nối dữ liệu thật từ Task 3; Task 4 đã có JSP auth/profile/address/admin accounts. Checkout, payment, coupon và giao diện cart đầy đủ thuộc tác vụ sau.
 - Dùng `ServletSupport.transactionManager(getServletContext())` tại servlet; service gọi `inTransaction(c -> ...)`, truyền cùng c cho mọi DAO trong nghiệp vụ. Không gọi inTransaction lồng nhau hoặc commit/rollback/close từ DAO; tránh retry mù khi commit/connection lỗi.
 
 Tham khảo kỹ thuật:
@@ -82,3 +85,5 @@ Tham khảo kỹ thuật:
 - Failsafe: https://maven.apache.org/surefire/maven-failsafe-plugin/
 
 Task 3 bổ sung kiểm thử catalog/cart và hai transaction cạnh tranh SKU cuối vào DatabaseFoundationIT, dùng cùng cấu hình TEST_DB_*.
+
+Task 4: chạy V006 trước khi khởi động WAR; xem docs/auth-account.md để cấp ADMIN đầu tiên bằng CLI offline (không tạo tài khoản/mật khẩu mặc định). DB IT bổ sung bootstrap, session version, role/active và address ownership.

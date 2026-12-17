@@ -1,4 +1,3 @@
-
 package com.fashionstore.controller.customer;
 
 import com.fashionstore.controller.ServletSupport;
@@ -8,98 +7,69 @@ import com.fashionstore.service.AddressService;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.annotation.WebServlet;
 import jakarta.servlet.http.*;
-
 import java.io.IOException;
 import java.util.List;
 
 @WebServlet("/customer/address")
-public class AddressServlet extends HttpServlet {
-
-    private AddressService addressService;
-
-    @Override
-    public void init() throws ServletException {
-        addressService = new AddressService(ServletSupport.transactionManager(getServletContext()));
-    }
-
-    @Override
-    protected void doGet(HttpServletRequest request, HttpServletResponse response) throws IOException {
-        response.setHeader("Cache-Control", "no-store");
-        long customerId = AuthServletSupport.getCustomerId(request);
-
-        if (customerId == 0) {
-            ServletSupport.text(response, 401, "Authentication required");
-            return;
-        }
-
-        try {
-            List<Address> addresses = addressService.getAddresses(customerId);
-            StringBuilder result = new StringBuilder();
-
-            for (Address address : addresses) {
-                result.append(address.getId()).append(" | ")
-                        .append(address.getStreet()).append(", ")
-                        .append(address.getWard()).append(", ")
-                        .append(address.getCity()).append(" | Default: ")
-                        .append(address.isDefault()).append("\n");
+public final class AddressServlet extends HttpServlet {
+    private AddressService service;
+    @Override public void init()throws ServletException{service=new AddressService(ServletSupport.transactionManager(getServletContext()));}
+    @Override protected void doGet(HttpServletRequest r,HttpServletResponse w)throws IOException,ServletException{
+        w.setHeader("Cache-Control","no-store");
+        long id=AuthServletSupport.getCustomerId(r);
+        if(id==0){ServletSupport.text(w,401,"Authentication required");return;}
+        try{
+            if(AuthServletSupport.textMode(r)){
+                StringBuilder text=new StringBuilder();
+                for(Address a:service.getAddresses(id))text.append(a.getId()).append(" | ").append(a.getStreet()).append(", ").append(a.getWard()).append(", ").append(a.getCity()).append(" | Default: ").append(a.isDefault()).append("\n");
+                ServletSupport.text(w,200,text.toString());return;
             }
-
-            ServletSupport.text(response, 200, result.toString());
-        } catch (IllegalArgumentException e) {
-            ServletSupport.text(response, 400, e.getMessage());
+            if(r.getParameter("edit")!=null)renderForm(r,w,200,service.getAddress(id,ServletSupport.positiveLong(r,"edit")),null);
+            else if("1".equals(r.getParameter("new")))renderForm(r,w,200,new Address(),null);
+            else renderList(r,w,200,id,null);
+        }catch(IllegalArgumentException e){renderList(r,w,400,id,e.getMessage());}
+    }
+    @Override protected void doPost(HttpServletRequest r,HttpServletResponse w)throws IOException,ServletException{
+        r.setCharacterEncoding("UTF-8");w.setHeader("Cache-Control","no-store");
+        long customerId=AuthServletSupport.getCustomerId(r);
+        if(customerId==0){ServletSupport.text(w,401,"Authentication required");return;}
+        if(!AuthServletSupport.validCsrf(r)){ServletSupport.text(w,403,"Invalid CSRF token");return;}
+        String action=r.getParameter("action");Address address=null;
+        try{
+            if("add".equals(action)){address=readAddress(r);service.addAddress(customerId,address);}
+            else if("update".equals(action)){
+                long id=ServletSupport.positiveLong(r,"id");
+                address=readAddress(r);address.setId(id);service.updateAddress(customerId,address);
+            }else if("delete".equals(action))service.deleteAddress(customerId,ServletSupport.positiveLong(r,"id"));
+            else if("setDefault".equals(action))service.setDefaultAddress(customerId,ServletSupport.positiveLong(r,"id"));
+            else throw new IllegalArgumentException("Invalid action");
+            if(AuthServletSupport.htmlForm(r))ServletSupport.redirect(r,w,"/customer/address?saved=1");
+            else ServletSupport.text(w,200,"Address operation successful");
+        }catch(IllegalArgumentException e){
+            if(!AuthServletSupport.htmlForm(r)){ServletSupport.text(w,400,e.getMessage());return;}
+            if(address!=null && ("add".equals(action)||address.getId()>0))renderForm(r,w,400,address,e.getMessage());
+            else renderList(r,w,400,customerId,e.getMessage());
         }
     }
-
-    @Override
-    protected void doPost(HttpServletRequest request, HttpServletResponse response) throws IOException {
-        request.setCharacterEncoding("UTF-8");
-        long customerId = AuthServletSupport.getCustomerId(request);
-
-        if (customerId == 0) {
-            ServletSupport.text(response, 401, "Authentication required");
-            return;
-        }
-
-        if (!AuthServletSupport.validCsrf(request)) {
-            ServletSupport.text(response, 403, "Invalid CSRF token");
-            return;
-        }
-
-        String action = request.getParameter("action");
-
-        try {
-            if ("add".equals(action)) {
-                Address address = readAddress(request);
-                addressService.addAddress(customerId, address);
-            } else if ("update".equals(action)) {
-                Address address = readAddress(request);
-                address.setId(ServletSupport.positiveLong(request, "id"));
-                addressService.updateAddress(customerId, address);
-            } else if ("delete".equals(action)) {
-                long id = ServletSupport.positiveLong(request, "id");
-                addressService.deleteAddress(customerId, id);
-            } else if ("setDefault".equals(action)) {
-                long id = ServletSupport.positiveLong(request, "id");
-                addressService.setDefaultAddress(customerId, id);
-            } else {
-                throw new IllegalArgumentException("Invalid action");
-            }
-
-            ServletSupport.text(response, 200, "Address operation successful");
-        } catch (IllegalArgumentException e) {
-            ServletSupport.text(response, 400, e.getMessage());
-        }
+    private void renderList(HttpServletRequest r,HttpServletResponse w,int status,long id,String error)throws IOException,ServletException{
+        try{
+            List<Address> list=service.getAddresses(id);
+            w.setStatus(status);r.setAttribute("addresses",list);r.setAttribute("error",error);
+            r.setAttribute("csrfToken",AuthServletSupport.getCsrfToken(r));
+            if("1".equals(r.getParameter("saved")))r.setAttribute("notice","Đã cập nhật sổ địa chỉ.");
+            r.getRequestDispatcher("/WEB-INF/views/customer/addresses.jsp").forward(r,w);
+        }catch(IllegalArgumentException e){ServletSupport.text(w,400,e.getMessage());}
     }
-
-    private Address readAddress(HttpServletRequest request) {
-        Address address = new Address();
-
-        address.setStreet(request.getParameter("street"));
-        address.setWard(request.getParameter("ward"));
-        address.setDistrict(request.getParameter("district"));
-        address.setCity(request.getParameter("city"));
-        address.setDefault("true".equals(request.getParameter("isDefault")));
-
-        return address;
+    private void renderForm(HttpServletRequest r,HttpServletResponse w,int status,Address address,String error)throws IOException,ServletException{
+        w.setStatus(status);r.setAttribute("address",address);r.setAttribute("error",error);
+        r.setAttribute("csrfToken",AuthServletSupport.getCsrfToken(r));
+        r.getRequestDispatcher("/WEB-INF/views/customer/address-form.jsp").forward(r,w);
     }
+    private Address readAddress(HttpServletRequest r){
+        Address a=new Address();
+        a.setStreet(clean(r.getParameter("street")));a.setWard(clean(r.getParameter("ward")));
+        a.setDistrict(clean(r.getParameter("district")));a.setCity(clean(r.getParameter("city")));
+        a.setDefault("true".equals(r.getParameter("isDefault")));return a;
+    }
+    private String clean(String value){return value==null?null:value.strip();}
 }
