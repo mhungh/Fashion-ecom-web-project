@@ -46,6 +46,7 @@ public final class InventoryService {
         requireId(variantId);
         if (quantity <= 0) throw new ValidationException("quantity must be positive");
         try {
+            if (c.getAutoCommit()) throw new IllegalStateException("Inventory mutation requires a caller-managed transaction");
             boolean changed = switch (operation) {
                 case RESERVE -> dao.reserve(c, variantId, quantity);
                 case RELEASE -> dao.release(c, variantId, quantity);

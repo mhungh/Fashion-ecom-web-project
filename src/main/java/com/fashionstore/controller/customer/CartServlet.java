@@ -56,6 +56,7 @@ public class CartServlet extends HttpServlet {
 
             for (CartItem item : cart.getItems()) {
                 result.append(item.getProduct().getVariantName())
+                        .append(item.getProduct().isActive() ? "" : " [Unavailable]")
                         .append(" | Quantity: ").append(item.getQuantity())
                         .append(" | Total: ").append(item.getLineTotal())
                         .append("\n");

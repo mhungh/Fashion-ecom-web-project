@@ -35,6 +35,6 @@
     </filter>
     <filter-mapping><filter-name>csrf</filter-name><url-pattern>/api/admin/*</url-pattern></filter-mapping>
     <welcome-file-list>
-        <welcome-file>preview/index.html</welcome-file>
+        <welcome-file>store/catalog</welcome-file>
     </welcome-file-list>
 </web-app>

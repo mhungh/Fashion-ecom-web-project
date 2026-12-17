@@ -1,8 +1,8 @@
-# Kiến trúc — sau Task 2
+# Kiến trúc — sau Task 3
 
 ## Hiện trạng
 
-Maven đóng gói WAR Java 17 cho Tomcat 10.1/Jakarta Servlet 6. Các servlet dùng annotation mapping, filters/listener đăng ký trong web.xml; một số backend auth/customer/cart/admin/order/inventory/shipment đã tồn tại. Catalog/checkout/payment/coupon và giao diện hoàn chỉnh vẫn chưa có.
+Maven đóng gói WAR Java 17 cho Tomcat 10.1/Jakarta Servlet 6. Các servlet dùng annotation mapping, filters/listener đăng ký trong web.xml; một số backend auth/customer/cart/admin/order/inventory/shipment đã tồn tại. Catalog và cart access đã triển khai từ Task 3; checkout/payment/coupon và giao diện hoàn chỉnh vẫn chưa có.
 
 Luồng phụ thuộc: Servlet/Filter → Service → TransactionManager → DAO → PostgreSQL. AppContextListener tạo một HikariDataSource và một TransactionManager dùng chung toàn ứng dụng (không phải Connection dùng chung). Mỗi nghiệp vụ gọi inTransaction để lấy/đóng Connection riêng; DAO chỉ đóng ResultSet/Statement của mình. Mọi cấu hình database lấy từ env, không nhúng secret. Chạy migration ngoài ứng dụng, không DDL khi startup.
 
@@ -15,4 +15,9 @@ Luồng phụ thuộc: Servlet/Filter → Service → TransactionManager → DAO
 - Payment có state machine và idempotency riêng, không suy diễn trực tiếp từ shipment/order; cập nhật liên bảng chỉ khi business rule cho phép và vẫn trong cùng transaction.
 - History chỉ append; không sửa/xóa theo luồng thông thường. Các transition cạnh tranh hoặc affected-row = 0 phải rollback và trả lỗi conflict an toàn.
 
-Một phần DAO/service và transition đã tồn tại; các quyết định nghiệp vụ ở Task 1 và tích hợp checkout, catalog, payment/coupon vẫn cần nhóm review và test thực tế.
+Một phần DAO/service và transition đã tồn tại; các quyết định nghiệp vụ ở Task 1 và tích hợp checkout, payment/coupon vẫn cần nhóm review và test thực tế.
+
+
+## Catalog/Inventory (Task 3)
+
+Category -> Product -> ProductVariant; Product -> ProductImage. Product/variant/category không xóa cứng. SKU nằm ở variant, on_hand/reserved ở inventory_items. ProductService tạo variant và stock zero trong cùng transaction. CatalogService nối vào CartService.CatalogAccess, chỉ add/update khi variant và product active và đủ khả dụng tại thời điểm kiểm tra. Cart không giữ tồn. InventoryService.reserve khóa parent và variant đang bán, sau đó conditional UPDATE stock; các giao dịch checkout nhiều SKU phải dùng thứ tự ổn định, revalidate giá và tồn trong cùng transaction (Task 5).

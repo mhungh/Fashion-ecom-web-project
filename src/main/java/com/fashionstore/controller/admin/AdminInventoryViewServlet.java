@@ -1,6 +1,7 @@
 package com.fashionstore.controller.admin;
 
 import com.fashionstore.service.InventoryService;
+import com.fashionstore.controller.auth.AuthServletSupport;
 import com.fashionstore.controller.ServletSupport;
 import com.fashionstore.dao.InventoryItemDAO;
 import jakarta.servlet.ServletException;
@@ -26,6 +27,7 @@ public final class AdminInventoryViewServlet extends HttpServlet {
             throws ServletException, IOException {
         request.setAttribute("staffRole", AdminApiSupport.actor(request).role());
         request.setAttribute("stock", inventory.list());
+        request.setAttribute("csrfToken", AuthServletSupport.getCsrfToken(request));
         response.setHeader("Cache-Control", "no-store");
         request.getRequestDispatcher("/WEB-INF/views/admin/inventory.jsp").forward(request, response);
     }

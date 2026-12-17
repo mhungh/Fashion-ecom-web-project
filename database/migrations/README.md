@@ -6,9 +6,19 @@
 | 002 | `database/02_user_cart_schema.sql` | Baseline user/customer/staff/address/cart |
 | Kiểm tra | `database/checks/01_preflight.sql` | Read-only, tìm dữ liệu cần chỉnh trước khi tích hợp |
 | 003 | `database/migrations/V003__order_user_references.sql` | FK customer của order, staff của history (nullable) |
+| 004 | `database/migrations/V004__catalog_schema.sql` | Category/Product/Variant/Image và unique/check/index |
+| Kiểm tra | `database/checks/02_catalog_preflight.sql` | Read-only: đếm variant/SKU thiếu hoặc sai |
+| 005 | `database/migrations/V005__catalog_references.sql` | FK inventory/cart/order -> variant, bổ sung stock 0 cho variant còn thiếu |
 
 Chạy theo thứ tự trên branch mới; đối với branch đã có 001/002, xác nhận đúng cấu trúc rồi chạy preflight và 003. Mỗi script cập nhật chạy trong transaction riêng với `psql -X -v ON_ERROR_STOP=1 --single-transaction`. Không dùng `DROP`, `TRUNCATE` hoặc reset DB dùng chung. 003 có thể chạy lại trên chính schema đã áp dụng; nếu có bản ghi mồ côi, toàn bộ 003 phải rollback. Không sửa lịch sử hoặc tạo user giả để làm constraint pass.
 
 Mỗi module tiếp theo thêm migration mới theo số thứ tự sau khi thống nhất schema. Ghi việc áp dụng vào hồ sơ deploy của nhóm; chưa tích hợp Flyway/Liquibase và chưa tự chạy DDL khi Tomcat khởi động. Giữ file baseline để tránh xung đột giữa thành viên.
 
-Chưa thêm bảng catalog, coupon, payment cũng như FK tương ứng; không quyết định thay nhóm về guest cart, số coupon, actor history hay các liên kết thanh toán cũ.
+Chưa thêm bảng coupon, payment và FK tương ứng; không quyết định thay nhóm về guest cart, số coupon, actor history hay các liên kết thanh toán cũ.
+
+
+## Catalog trên database đã có dữ liệu cũ
+
+Chạy 004 trước, **dừng ở preflight** nếu có inventory/cart/order_item trỏ đến variant chưa tồn tại hoặc SKU không khớp. Nhóm cần nhập catalog thật và giữ đúng ID/SKU theo nguồn dữ liệu, đồng bộ identity sequence nếu nhập ID thủ công (DB owner kiểm tra, không reset về giá trị nhỏ hơn max ID). Chỉ chạy 005 khi preflight bằng 0. 005 validate FK và tạo stock 0 cho variant chưa có inventory row; không cập nhật/xóa dữ liệu tồn hiện có. Mỗi bước trong transaction riêng; không deactive/tạo dữ liệu giả để qua constraint. Không chạy migration trực tiếp production khi chưa backup, review và test branch.
+
+Ứng dụng tạo variant và stock trong cùng transaction; unique/FK chặn stock trùng hoặc ghép sai SKU. Insert trực tiếp vào catalog bên ngoài ứng dụng có thể thiếu stock; hạn chế quyền DML và dùng service hoặc migration đã duyệt. Không tạo Warehouse.

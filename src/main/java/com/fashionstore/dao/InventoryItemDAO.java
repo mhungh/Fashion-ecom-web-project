@@ -28,17 +28,41 @@ public final class InventoryItemDAO {
         }
     }
 
+    public void create(Connection c, long variantId, String sku) throws SQLException {
+        try (PreparedStatement s = c.prepareStatement(
+                "INSERT INTO inventory_items(inventory_id,variant_id,sku,on_hand,reserved) VALUES (1,?,?,0,0)")) {
+            s.setLong(1, variantId); s.setString(2, sku); s.executeUpdate();
+        }
+    }
+
+    // Lock in the same order as product administration: parent, then variant.
+    // A disabled variant cannot receive new reservations; existing reservations may still release/deduct.
+    private boolean lockSellable(Connection c,long variantId) throws SQLException {
+        try (PreparedStatement s=c.prepareStatement(
+                "SELECT p.id FROM products p JOIN product_variants v ON v.product_id=p.id WHERE v.id=? AND p.active FOR SHARE OF p")) {
+            s.setLong(1,variantId);
+            try(ResultSet r=s.executeQuery()){if(!r.next())return false;}
+        }
+        try (PreparedStatement s=c.prepareStatement("SELECT id FROM product_variants WHERE id=? AND active FOR SHARE")) {
+            s.setLong(1,variantId);
+            try(ResultSet r=s.executeQuery()){return r.next();}
+        }
+    }
+
     public boolean reserve(Connection c, long variantId, int quantity) throws SQLException {
+        if (quantity <= 0 || !lockSellable(c,variantId)) return false;
         return update(c, "UPDATE inventory_items SET reserved=reserved+?, updated_at=now() " +
                 "WHERE variant_id=? AND on_hand-reserved>=?", quantity, variantId, quantity);
     }
 
     public boolean release(Connection c, long variantId, int quantity) throws SQLException {
+        if (quantity <= 0) return false;
         return update(c, "UPDATE inventory_items SET reserved=reserved-?, updated_at=now() " +
                 "WHERE variant_id=? AND reserved>=?", quantity, variantId, quantity);
     }
 
     public boolean deduct(Connection c, long variantId, int quantity) throws SQLException {
+        if (quantity <= 0) return false;
         return update(c, "UPDATE inventory_items SET on_hand=on_hand-?, reserved=reserved-?, updated_at=now() " +
                 "WHERE variant_id=? AND on_hand>=? AND reserved>=?", ps -> {
             ps.setInt(1, quantity); ps.setInt(2, quantity); ps.setLong(3, variantId);
@@ -49,7 +73,7 @@ public final class InventoryItemDAO {
     public boolean adjustOnHand(Connection c, long variantId, int delta) throws SQLException {
         try (PreparedStatement ps = c.prepareStatement(
                 "UPDATE inventory_items SET on_hand=on_hand+?, updated_at=now() " +
-                        "WHERE variant_id=? AND on_hand+?>=reserved")) {
+                        "WHERE variant_id=? AND on_hand::bigint+? BETWEEN reserved AND 2147483647")) {
             ps.setInt(1, delta); ps.setLong(2, variantId); ps.setInt(3, delta);
             return ps.executeUpdate() == 1;
         }

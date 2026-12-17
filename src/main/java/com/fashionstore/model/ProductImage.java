@@ -3,7 +3,7 @@ package com.fashionstore.model;
 import java.time.OffsetDateTime;
 
 /**
- * Metadata ảnh sản phẩm. File ảnh nằm ngoài WAR; DB chỉ lưu đường dẫn tương đối.
+ * Metadata ảnh sản phẩm. DB chỉ lưu metadata URL HTTPS, không upload file trong MVP.
  * Mỗi Product có tối đa một ảnh primary (ràng buộc ở ProductService, trong transaction).
  */
 public class ProductImage {

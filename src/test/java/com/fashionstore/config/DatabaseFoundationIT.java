@@ -77,6 +77,8 @@ class DatabaseFoundationIT {
         apply("database/01_schema.sql");
         apply("database/02_user_cart_schema.sql");
         apply("database/migrations/V003__order_user_references.sql");
+        apply("database/migrations/V004__catalog_schema.sql");
+        apply("database/migrations/V005__catalog_references.sql");
     }
 
     private static String endpoint(URI uri) {
@@ -181,6 +183,14 @@ class DatabaseFoundationIT {
             }
         });
         assertEquals(0L, count);
+    }
+
+    @Test void catalogProductLifecycleAndCart() {
+        CatalogInventoryChecks.catalogAndCart(tx);
+    }
+
+    @Test void concurrentReservationsAndStockInvariants() throws Exception {
+        CatalogInventoryChecks.concurrentReservations(tx);
     }
 
     private static long insertOrder(Connection c, long customerId) throws SQLException {

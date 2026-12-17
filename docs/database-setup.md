@@ -38,6 +38,10 @@ psql -X -W -v ON_ERROR_STOP=1 --single-transaction -f database/02_user_cart_sche
 psql -X -W -v ON_ERROR_STOP=1 -f database/checks/01_preflight.sql
 # Sau khi kiểm tra các đếm vấn đề và phối hợp xử lý dữ liệu cũ:
 psql -X -W -v ON_ERROR_STOP=1 --single-transaction -f database/migrations/V003__order_user_references.sql
+psql -X -W -v ON_ERROR_STOP=1 --single-transaction -f database/migrations/V004__catalog_schema.sql
+psql -X -W -v ON_ERROR_STOP=1 -f database/checks/02_catalog_preflight.sql
+# Chỉ tiếp tục khi preflight = 0, đã đối chiếu dữ liệu catalog thật:
+psql -X -W -v ON_ERROR_STOP=1 --single-transaction -f database/migrations/V005__catalog_references.sql
 ```
 
 Branch đã có schema 001/002: kiểm tra phiên bản và cấu trúc thật trước, chạy preflight rồi migration 003; không chạy lại baseline một cách mù quáng (baseline có đoạn import payment cũ). Nếu tìm thấy orphan/mismatch, dừng lại và xác minh mapping với người phụ trách; không xóa khách hàng/order/history để ép constraint thành công. Nếu validation fail, 003 rollback toàn bộ; không tự sửa dữ liệu.
@@ -70,9 +74,11 @@ Không có `RUN_DB_TESTS=true`: Failsafe đánh dấu DB IT là skipped, không 
 
 - Dùng Tomcat 10.1, JDK 17+, HTTPS, cookie Secure/HttpOnly và UTF-8; lấy CSRF token từ GET /auth/login rồi gửi trong header X-CSRF-Token hoặc trường form (không gửi trong URL).
 - Login tạo session mới và CSRF token mới; sau login lấy token mới. Admin API chỉ chấp nhận token ở header. Các request có Origin phải đúng origin ứng dụng; nếu có reverse proxy, cấu hình Tomcat scheme/host/port đúng và chỉ tin proxy được quản trị.
-- Catalog/cart chưa tích hợp đầy đủ; không coi preview là shop production.
+- Catalog/cart đã nối dữ liệu thật từ Task 3; checkout, payment, coupon và giao diện auth/cart hoàn chỉnh vẫn thuộc tác vụ sau.
 - Dùng `ServletSupport.transactionManager(getServletContext())` tại servlet; service gọi `inTransaction(c -> ...)`, truyền cùng c cho mọi DAO trong nghiệp vụ. Không gọi inTransaction lồng nhau hoặc commit/rollback/close từ DAO; tránh retry mù khi commit/connection lỗi.
 
 Tham khảo kỹ thuật:
 - pgJDBC TLS: https://jdbc.postgresql.org/documentation/ssl/
 - Failsafe: https://maven.apache.org/surefire/maven-failsafe-plugin/
+
+Task 3 bổ sung kiểm thử catalog/cart và hai transaction cạnh tranh SKU cuối vào DatabaseFoundationIT, dùng cùng cấu hình TEST_DB_*.
