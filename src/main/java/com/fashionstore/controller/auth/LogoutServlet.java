@@ -12,6 +12,7 @@ public class LogoutServlet extends HttpServlet {
 
     @Override
     protected void doPost(HttpServletRequest request, HttpServletResponse response) throws IOException {
+        response.setHeader("Cache-Control", "no-store");
         HttpSession session = request.getSession(false);
 
         if (session == null || AuthServletSupport.getUserId(request) == 0) {

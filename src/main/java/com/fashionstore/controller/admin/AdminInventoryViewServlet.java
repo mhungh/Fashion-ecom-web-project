@@ -1,7 +1,7 @@
 package com.fashionstore.controller.admin;
 
 import com.fashionstore.service.InventoryService;
-import com.fashionstore.util.TransactionManager;
+import com.fashionstore.controller.ServletSupport;
 import com.fashionstore.dao.InventoryItemDAO;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.annotation.WebServlet;
@@ -18,7 +18,7 @@ public final class AdminInventoryViewServlet extends HttpServlet {
     @Override
     public void init() throws ServletException {
         inventory = new InventoryService(new InventoryItemDAO(),
-                new TransactionManager(AdminApiSupport.dataSource(getServletContext())));
+                ServletSupport.transactionManager(getServletContext()));
     }
 
     @Override

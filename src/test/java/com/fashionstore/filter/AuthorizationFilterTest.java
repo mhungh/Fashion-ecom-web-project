@@ -1,0 +1,21 @@
+package com.fashionstore.filter;
+
+import com.fashionstore.enums.StaffRole;
+import org.junit.jupiter.api.Test;
+import java.util.Set;
+import static org.junit.jupiter.api.Assertions.*;
+
+class AuthorizationFilterTest {
+    @Test void explicitEndpointsAndFailClosed() {
+        assertEquals(Set.of(StaffRole.ADMIN, StaffRole.INVENTORY_STAFF),
+                AuthorizationFilter.rolesFor("/api/admin/inventory/view"));
+        assertEquals(Set.of(StaffRole.ADMIN, StaffRole.SALES_STAFF),
+                AuthorizationFilter.rolesFor("/api/admin/orders"));
+        assertEquals(Set.of(StaffRole.ADMIN, StaffRole.SALES_STAFF, StaffRole.INVENTORY_STAFF),
+                AuthorizationFilter.rolesFor("/api/admin/shipments"));
+        assertEquals(Set.of(StaffRole.ADMIN), AuthorizationFilter.rolesFor("/api/admin/staff"));
+        assertEquals(Set.of(StaffRole.ADMIN), AuthorizationFilter.rolesFor("/api/admin/customers"));
+        assertTrue(AuthorizationFilter.rolesFor("/api/admin/inventory-other").isEmpty());
+        assertTrue(AuthorizationFilter.rolesFor("/api/admin/new-endpoint").isEmpty());
+    }
+}

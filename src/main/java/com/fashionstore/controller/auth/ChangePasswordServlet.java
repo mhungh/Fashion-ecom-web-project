@@ -21,6 +21,7 @@ public class ChangePasswordServlet extends HttpServlet {
 
     @Override
     protected void doPost(HttpServletRequest request, HttpServletResponse response) throws IOException {
+        response.setHeader("Cache-Control", "no-store");
         request.setCharacterEncoding("UTF-8");
 
         long userId = AuthServletSupport.getUserId(request);

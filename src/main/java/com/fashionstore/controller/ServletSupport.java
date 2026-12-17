@@ -8,7 +8,6 @@ import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 
-import javax.sql.DataSource;
 import java.io.IOException;
 
 public final class ServletSupport {
@@ -17,13 +16,13 @@ public final class ServletSupport {
     }
 
     public static TransactionManager transactionManager(ServletContext context) throws ServletException {
-        Object value = context.getAttribute(AppContextListener.DATA_SOURCE_KEY);
+        Object value = context.getAttribute(AppContextListener.TRANSACTION_MANAGER_KEY);
 
-        if (!(value instanceof DataSource dataSource)) {
-            throw new ServletException("DataSource is not available");
+        if (!(value instanceof TransactionManager tx)) {
+            throw new ServletException("TransactionManager is not available");
         }
 
-        return new TransactionManager(dataSource);
+        return tx;
     }
 
     public static long positiveLong(HttpServletRequest request, String name) {

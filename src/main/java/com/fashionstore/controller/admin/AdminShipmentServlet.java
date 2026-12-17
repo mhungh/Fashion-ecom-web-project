@@ -5,19 +5,18 @@ import com.fashionstore.dto.SessionUser;
 import com.fashionstore.enums.ShipmentStatus;
 import com.fashionstore.exception.ValidationException;
 import com.fashionstore.service.*;
+import com.fashionstore.controller.ServletSupport;
 import com.fashionstore.util.TransactionManager;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.annotation.WebServlet;
 import jakarta.servlet.http.*;
 import java.io.IOException;
-import javax.sql.DataSource;
 
 @WebServlet("/api/admin/shipments")
 public final class AdminShipmentServlet extends HttpServlet {
     private ShipmentService service;
     @Override public void init() throws ServletException {
-        DataSource ds = AdminApiSupport.dataSource(getServletContext());
-        TransactionManager tx = new TransactionManager(ds);
+        TransactionManager tx = ServletSupport.transactionManager(getServletContext());
         service = new ShipmentService(new ShipmentDAO(), new OrderDAO(), new OrderItemDAO(),
                 new OrderStatusHistoryDAO(), new InventoryService(new InventoryItemDAO(), tx), tx);
     }

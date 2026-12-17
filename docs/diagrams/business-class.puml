@@ -1,0 +1,53 @@
+@startuml
+title Fashion E-commerce — Task 1 (đề xuất quan hệ, chờ nhóm duyệt)
+hide empty members
+skinparam classAttributeIconSize 0
+abstract class User
+class Customer
+class Staff
+class Address
+class Category
+class Product
+class ProductVariant
+class ProductImage
+class Inventory
+class InventoryItem
+class Cart
+class CartItem
+class Coupon
+class Order
+class OrderItem
+class Payment
+class Shipment
+class OrderStatusHistory
+
+User <|-- Customer
+User <|-- Staff
+Customer "1" -- "0..*" Address
+Customer "1" -- "0..1" Cart
+Customer "1" -- "0..*" Order
+Category "1" -- "0..*" Product
+Product "1" *-- "1..*" ProductVariant
+Product "1" *-- "0..*" ProductImage
+Inventory "1" *-- "0..*" InventoryItem
+ProductVariant "1" -- "1" InventoryItem
+Cart "1" *-- "0..*" CartItem
+ProductVariant "1" -- "0..*" CartItem
+Order "1" *-- "1..*" OrderItem
+ProductVariant "1" -- "0..*" OrderItem
+Order "0..*" -- "0..1" Coupon
+Order "1" -- "0..*" Payment
+Order "1" -- "0..1" Shipment
+Order "1" *-- "1..*" OrderStatusHistory
+User "0..1" -- "0..*" OrderStatusHistory : changedBy
+note right of Inventory
+  Một đối tượng Inventory trung tâm.
+end note
+note right of Cart
+  Customer đã đăng nhập.
+end note
+note right of OrderStatusHistory
+  Actor có thể null khi hệ thống
+  cập nhật tự động.
+end note
+@enduml

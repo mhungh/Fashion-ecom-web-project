@@ -27,6 +27,7 @@ public class RegisterServlet extends HttpServlet {
 
     @Override
     protected void doPost(HttpServletRequest request, HttpServletResponse response) throws IOException {
+        response.setHeader("Cache-Control", "no-store");
         request.setCharacterEncoding("UTF-8");
 
         if (!AuthServletSupport.validCsrf(request)) {

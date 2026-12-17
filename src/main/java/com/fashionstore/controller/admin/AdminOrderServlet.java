@@ -4,19 +4,18 @@ import com.fashionstore.dao.*;
 import com.fashionstore.dto.SessionUser;
 import com.fashionstore.enums.OrderStatus;
 import com.fashionstore.service.*;
+import com.fashionstore.controller.ServletSupport;
 import com.fashionstore.util.TransactionManager;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.annotation.WebServlet;
 import jakarta.servlet.http.*;
 import java.io.IOException;
-import javax.sql.DataSource;
 
 @WebServlet("/api/admin/orders")
 public final class AdminOrderServlet extends HttpServlet {
     private OrderService service;
     @Override public void init() throws ServletException {
-        DataSource ds = AdminApiSupport.dataSource(getServletContext());
-        TransactionManager tx = new TransactionManager(ds);
+        TransactionManager tx = ServletSupport.transactionManager(getServletContext());
         InventoryService inventory = new InventoryService(new InventoryItemDAO(), tx);
         service = new OrderService(new OrderDAO(), new OrderItemDAO(), new OrderStatusHistoryDAO(),
                 new ShipmentDAO(), inventory, tx);

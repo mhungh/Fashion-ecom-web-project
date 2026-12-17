@@ -30,6 +30,7 @@ public final class ErrorHandlingFilter implements Filter {
     private void write(HttpServletResponse response, int status, String message) throws IOException {
         if (response.isCommitted()) return;
         response.reset();
+        response.setHeader("Cache-Control", "no-store");
         response.setStatus(status);
         response.setContentType("application/json");
         response.setCharacterEncoding("UTF-8");

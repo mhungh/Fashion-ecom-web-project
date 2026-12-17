@@ -1,0 +1,805 @@
+{
+  "id": "fe4e7c22-50ce-4353-bd01-05857ab67183",
+  "title": "Nhóm 3 — Task 1 relation proposal",
+  "product": "lucidchart",
+  "pages": [
+    {
+      "id": "HWEp-vi-RSFO",
+      "title": "Page 1",
+      "index": 0,
+      "items": {
+        "shapes": [
+          {
+            "id": "wEPPU3E5ocmJ",
+            "class": "UMLClassBlock",
+            "textAreas": [
+              {
+                "label": "Title",
+                "text": "Product"
+              },
+              {
+                "label": "Text1",
+                "text": "-String sku\n-String name\n-String description\n-Boolean active"
+              },
+              {
+                "label": "Text2",
+                "text": ""
+              }
+            ],
+            "customData": [],
+            "linkedData": []
+          },
+          {
+            "id": "wEPPays_B6DI",
+            "class": "UMLClassBlock",
+            "textAreas": [
+              {
+                "label": "Title",
+                "text": "Coupon"
+              },
+              {
+                "label": "Text1",
+                "text": "-String code\n-CouponType type\n-Date validTo\n-Date validFrom"
+              },
+              {
+                "label": "Text2",
+                "text": "+isApplicable(order)"
+              }
+            ],
+            "customData": [],
+            "linkedData": []
+          },
+          {
+            "id": "wEPPfOEoPPTM",
+            "class": "UMLClassBlock",
+            "textAreas": [
+              {
+                "label": "Title",
+                "text": "«abstract» User"
+              },
+              {
+                "label": "Text1",
+                "text": "-Long id\n-String email\n-String passwordHash\n-Bool isActive"
+              },
+              {
+                "label": "Text2",
+                "text": "+login()"
+              }
+            ],
+            "customData": [],
+            "linkedData": []
+          },
+          {
+            "id": "wEPPuUrOmn8B",
+            "class": "UMLClassBlock",
+            "textAreas": [
+              {
+                "label": "Title",
+                "text": "InventoryItem"
+              },
+              {
+                "label": "Text1",
+                "text": "-int onHand\n-int reserved"
+              },
+              {
+                "label": "Text2",
+                "text": "+available()\n+reserve(qty)\n+release(qty)\n+restock(qty)\n+deduct(qty)"
+              }
+            ],
+            "customData": [],
+            "linkedData": []
+          },
+          {
+            "id": "vEPPf--cR_0O",
+            "class": "UMLClassBlock",
+            "textAreas": [
+              {
+                "label": "Title",
+                "text": "Cart"
+              },
+              {
+                "label": "Text1",
+                "text": "-DateTime updatedAt\n-List<CartItem> Items"
+              },
+              {
+                "label": "Text2",
+                "text": "+addItem(product, qty)\n+removeItem(product)\n+updateQuantity(product, qty)\n+calculateSubtotal()\n+checkout()"
+              }
+            ],
+            "customData": [],
+            "linkedData": []
+          },
+          {
+            "id": "vEPPXgC~ki7U",
+            "class": "UMLClassBlock",
+            "textAreas": [
+              {
+                "label": "Title",
+                "text": "Order"
+              },
+              {
+                "label": "Text1",
+                "text": "- String OrderNo\n- Items List<OrderItem>\n- String customerID\n- DateTime createdAt\n- OrderStatus status"
+              },
+              {
+                "label": "Text2",
+                "text": "+calculate()\n+confirm()\n+cancel(reason)"
+              }
+            ],
+            "customData": [],
+            "linkedData": []
+          },
+          {
+            "id": "QO5PdKU-NIsz",
+            "class": "UMLClassBlock",
+            "textAreas": [
+              {
+                "label": "Title",
+                "text": "ProductImage"
+              },
+              {
+                "label": "Text1",
+                "text": "-Int product_image_id\n-String image_url\n-Bool is_primary\n-Int sort_order\n-DateT\nime created_at"
+              },
+              {
+                "label": "Text2",
+                "text": ""
+              }
+            ],
+            "customData": [],
+            "linkedData": []
+          },
+          {
+            "id": "vEPPWPf.MFib",
+            "class": "UMLClassBlock",
+            "textAreas": [
+              {
+                "label": "Title",
+                "text": "Customer"
+              },
+              {
+                "label": "Text1",
+                "text": "-String fullName\n-String phone"
+              },
+              {
+                "label": "Text2",
+                "text": "-placeOrder()"
+              }
+            ],
+            "customData": [],
+            "linkedData": []
+          },
+          {
+            "id": "A8hRY1zC2ciq",
+            "class": "UMLClassBlock",
+            "textAreas": [
+              {
+                "label": "Title",
+                "text": "Inventory"
+              },
+              {
+                "label": "Text1",
+                "text": "-List<InventoryItem> items"
+              },
+              {
+                "label": "Text2",
+                "text": "+checkStock(variant, qty)\n+reserve(variant, qty)\n+release(variant, qty)"
+              }
+            ],
+            "customData": [],
+            "linkedData": []
+          },
+          {
+            "id": "wEPPhn~.t0m3",
+            "class": "UMLClassBlock",
+            "textAreas": [
+              {
+                "label": "Title",
+                "text": "Shipment"
+              },
+              {
+                "label": "Text1",
+                "text": "-String carrier\n-String trackingNo\n-ShipmentStatus status\n-String OrderID"
+              },
+              {
+                "label": "Text2",
+                "text": "+changeStatus()"
+              }
+            ],
+            "customData": [],
+            "linkedData": []
+          },
+          {
+            "id": "wEPPJFzjmXWR",
+            "class": "UMLClassBlock",
+            "textAreas": [
+              {
+                "label": "Title",
+                "text": "Category"
+              },
+              {
+                "label": "Text1",
+                "text": "-Int category_id\n-String name\n"
+              },
+              {
+                "label": "Text2",
+                "text": ""
+              }
+            ],
+            "customData": [],
+            "linkedData": []
+          },
+          {
+            "id": "vEPPs8JPIS3P",
+            "class": "UMLClassBlock",
+            "textAreas": [
+              {
+                "label": "Title",
+                "text": "OrderItem"
+              },
+              {
+                "label": "Text1",
+                "text": "-String productName\n-Money subtotal\n-int quantity"
+              },
+              {
+                "label": "Text2",
+                "text": "+lineTotal()"
+              }
+            ],
+            "customData": [],
+            "linkedData": []
+          },
+          {
+            "id": "wEPPvUesYgKx",
+            "class": "UMLClassBlock",
+            "textAreas": [
+              {
+                "label": "Title",
+                "text": "Payment"
+              },
+              {
+                "label": "Text1",
+                "text": "-PaymentMethod method\n-Money amount\n-DateTime paidAt"
+              },
+              {
+                "label": "Text2",
+                "text": "+capture()\n+refund()"
+              }
+            ],
+            "customData": [],
+            "linkedData": []
+          },
+          {
+            "id": "wEPPGAlU0uiF",
+            "class": "UMLClassBlock",
+            "textAreas": [
+              {
+                "label": "Title",
+                "text": "Staff"
+              },
+              {
+                "label": "Text1",
+                "text": "-StaffRole role"
+              },
+              {
+                "label": "Text2",
+                "text": "-confirmOrder()\n-dispatch()"
+              }
+            ],
+            "customData": [],
+            "linkedData": []
+          },
+          {
+            "id": "vEPPaEwpoLEZ",
+            "class": "UMLClassBlock",
+            "textAreas": [
+              {
+                "label": "Title",
+                "text": "Address"
+              },
+              {
+                "label": "Text1",
+                "text": "-String street\n-String ward\n-String district\n-String city\n-Boolean isDefault"
+              },
+              {
+                "label": "Text2",
+                "text": ""
+              }
+            ],
+            "customData": [],
+            "linkedData": []
+          },
+          {
+            "id": "yf5P36nZP0.t",
+            "class": "UMLClassBlock",
+            "textAreas": [
+              {
+                "label": "Title",
+                "text": "ProductVariant"
+              },
+              {
+                "label": "Text1",
+                "text": "-Int variant_id\n-String product_id\n-String variant_name\n-String size\n-String color\n-Long price"
+              },
+              {
+                "label": "Text2",
+                "text": ""
+              }
+            ],
+            "customData": [],
+            "linkedData": []
+          },
+          {
+            "id": "wEPPTNv1~FKf",
+            "class": "UMLClassBlock",
+            "textAreas": [
+              {
+                "label": "Title",
+                "text": "CartItem"
+              },
+              {
+                "label": "Text1",
+                "text": "-ProductVariant product\n-Int quantity"
+              },
+              {
+                "label": "Text2",
+                "text": "+lineTotal()"
+              }
+            ],
+            "customData": [],
+            "linkedData": []
+          },
+          {
+            "id": "wEPPznfhDxd9",
+            "class": "UMLClassBlock",
+            "textAreas": [
+              {
+                "label": "Title",
+                "text": "OrderStatusHistory"
+              },
+              {
+                "label": "Text1",
+                "text": "-OrderStatus fromStatus\n-OrderStatus toStatus\n-DateTime changedAt\n-String note"
+              },
+              {
+                "label": "Text2",
+                "text": ""
+              }
+            ],
+            "customData": [],
+            "linkedData": []
+          }
+        ],
+        "lines": [
+          {
+            "id": "T7hRsh3~3VR0",
+            "endpoint1": {
+              "style": "None",
+              "connectedTo": "wEPPuUrOmn8B"
+            },
+            "endpoint2": {
+              "style": "None",
+              "connectedTo": "yf5P36nZP0.t"
+            },
+            "textAreas": [
+              {
+                "label": "uml0",
+                "text": "1"
+              },
+              {
+                "label": "uml1",
+                "text": "1"
+              }
+            ],
+            "customData": [],
+            "linkedData": []
+          },
+          {
+            "id": "H8hRAIUjxm_b",
+            "endpoint1": {
+              "style": "Composition",
+              "connectedTo": "A8hRY1zC2ciq"
+            },
+            "endpoint2": {
+              "style": "None",
+              "connectedTo": "wEPPuUrOmn8B"
+            },
+            "textAreas": [
+              {
+                "label": "uml0",
+                "text": "1"
+              },
+              {
+                "label": "uml1",
+                "text": "0..*"
+              }
+            ],
+            "customData": [],
+            "linkedData": []
+          },
+          {
+            "id": "Vy2QVGRb4PG4",
+            "endpoint1": {
+              "style": "Composition",
+              "connectedTo": "vEPPXgC~ki7U"
+            },
+            "endpoint2": {
+              "style": "None",
+              "connectedTo": "vEPPs8JPIS3P"
+            },
+            "textAreas": [
+              {
+                "label": "uml1",
+                "text": "1..*"
+              },
+              {
+                "label": "uml0",
+                "text": "1"
+              }
+            ],
+            "customData": [],
+            "linkedData": []
+          },
+          {
+            "id": "CEPPB_8s.tPE",
+            "endpoint1": {
+              "style": "None",
+              "connectedTo": "wEPPGAlU0uiF"
+            },
+            "endpoint2": {
+              "style": "Generalization",
+              "connectedTo": "wEPPfOEoPPTM"
+            },
+            "textAreas": [],
+            "customData": [],
+            "linkedData": []
+          },
+          {
+            "id": "uW1QcqSo~4~e",
+            "endpoint1": {
+              "style": "None",
+              "connectedTo": "yf5P36nZP0.t"
+            },
+            "endpoint2": {
+              "style": "Composition",
+              "connectedTo": "wEPPU3E5ocmJ"
+            },
+            "textAreas": [
+              {
+                "label": "uml0",
+                "text": "1..*"
+              },
+              {
+                "label": "uml1",
+                "text": "1"
+              }
+            ],
+            "customData": [],
+            "linkedData": []
+          },
+          {
+            "id": "-6iR8hFv6J91",
+            "endpoint1": {
+              "style": "Composition",
+              "connectedTo": "vEPPXgC~ki7U"
+            },
+            "endpoint2": {
+              "style": "None",
+              "connectedTo": "wEPPznfhDxd9"
+            },
+            "textAreas": [
+              {
+                "label": "uml1",
+                "text": "1..*"
+              },
+              {
+                "label": "uml0",
+                "text": "1"
+              }
+            ],
+            "customData": [],
+            "linkedData": []
+          },
+          {
+            "id": "0y2QPQG._K5v",
+            "endpoint1": {
+              "style": "None",
+              "connectedTo": "wEPPJFzjmXWR"
+            },
+            "endpoint2": {
+              "style": "None",
+              "connectedTo": "wEPPU3E5ocmJ"
+            },
+            "textAreas": [
+              {
+                "label": "uml0",
+                "text": "1"
+              },
+              {
+                "label": "uml1",
+                "text": "0..*"
+              }
+            ],
+            "customData": [],
+            "linkedData": []
+          },
+          {
+            "id": "DEPPsG.exw7F",
+            "endpoint1": {
+              "style": "None",
+              "connectedTo": "vEPPXgC~ki7U"
+            },
+            "endpoint2": {
+              "style": "None",
+              "connectedTo": "wEPPhn~.t0m3"
+            },
+            "textAreas": [
+              {
+                "label": "uml0",
+                "text": "1"
+              },
+              {
+                "label": "uml1",
+                "text": "0..1"
+              }
+            ],
+            "customData": [],
+            "linkedData": []
+          },
+          {
+            "id": "V6iRUgcyQLbh",
+            "endpoint1": {
+              "style": "None",
+              "connectedTo": "wEPPznfhDxd9"
+            },
+            "endpoint2": {
+              "style": "None",
+              "connectedTo": "wEPPfOEoPPTM"
+            },
+            "textAreas": [
+              {
+                "label": "uml0",
+                "text": "0..*"
+              },
+              {
+                "label": "uml1",
+                "text": "0..1"
+              }
+            ],
+            "customData": [],
+            "linkedData": []
+          },
+          {
+            "id": "CEPP271X_~t-",
+            "endpoint1": {
+              "style": "None",
+              "connectedTo": "vEPPWPf.MFib"
+            },
+            "endpoint2": {
+              "style": "Generalization",
+              "connectedTo": "wEPPfOEoPPTM"
+            },
+            "textAreas": [],
+            "customData": [],
+            "linkedData": []
+          },
+          {
+            "id": "0y2QjcUDEDye",
+            "endpoint1": {
+              "style": "None",
+              "connectedTo": "yf5P36nZP0.t"
+            },
+            "endpoint2": {
+              "style": "None",
+              "connectedTo": "wEPPTNv1~FKf"
+            },
+            "textAreas": [
+              {
+                "label": "uml1",
+                "text": "0..*"
+              },
+              {
+                "label": "uml0",
+                "text": "1"
+              }
+            ],
+            "customData": [],
+            "linkedData": []
+          },
+          {
+            "id": "H-xRAI~9CkEp",
+            "endpoint1": {
+              "style": "None",
+              "connectedTo": "vEPPWPf.MFib"
+            },
+            "endpoint2": {
+              "style": "None",
+              "connectedTo": "vEPPXgC~ki7U"
+            },
+            "textAreas": [
+              {
+                "label": "uml0",
+                "text": "1"
+              },
+              {
+                "label": "uml1",
+                "text": "0..*"
+              }
+            ],
+            "customData": [],
+            "linkedData": []
+          },
+          {
+            "id": "rayRAgdkrAs.",
+            "endpoint1": {
+              "style": "None",
+              "connectedTo": "vEPPWPf.MFib"
+            },
+            "endpoint2": {
+              "style": "None",
+              "connectedTo": "vEPPaEwpoLEZ"
+            },
+            "textAreas": [
+              {
+                "label": "uml0",
+                "text": "1"
+              },
+              {
+                "label": "uml1",
+                "text": "0..*"
+              }
+            ],
+            "customData": [],
+            "linkedData": []
+          },
+          {
+            "id": "DEPPmJkhcfhN",
+            "endpoint1": {
+              "style": "Composition",
+              "connectedTo": "vEPPf--cR_0O"
+            },
+            "endpoint2": {
+              "style": "None",
+              "connectedTo": "wEPPTNv1~FKf"
+            },
+            "textAreas": [
+              {
+                "label": "uml1",
+                "text": "0..*"
+              },
+              {
+                "label": "uml0",
+                "text": "1"
+              }
+            ],
+            "customData": [],
+            "linkedData": []
+          },
+          {
+            "id": "Vy2QurVbMhfL",
+            "endpoint1": {
+              "style": "Composition",
+              "connectedTo": "wEPPU3E5ocmJ"
+            },
+            "endpoint2": {
+              "style": "None",
+              "connectedTo": "QO5PdKU-NIsz"
+            },
+            "textAreas": [
+              {
+                "label": "uml1",
+                "text": "0..*"
+              },
+              {
+                "label": "uml0",
+                "text": "1"
+              }
+            ],
+            "customData": [],
+            "linkedData": []
+          },
+          {
+            "id": "FWXRrxAOyz8j",
+            "endpoint1": {
+              "style": "None",
+              "connectedTo": "vEPPs8JPIS3P"
+            },
+            "endpoint2": {
+              "style": "None",
+              "connectedTo": "yf5P36nZP0.t"
+            },
+            "textAreas": [
+              {
+                "label": "uml0",
+                "text": "0..*"
+              },
+              {
+                "label": "uml1",
+                "text": "1"
+              }
+            ],
+            "customData": [],
+            "linkedData": []
+          },
+          {
+            "id": "veyR37gq1V15",
+            "endpoint1": {
+              "style": "None",
+              "connectedTo": "vEPPWPf.MFib"
+            },
+            "endpoint2": {
+              "style": "None",
+              "connectedTo": "vEPPf--cR_0O"
+            },
+            "textAreas": [
+              {
+                "label": "uml0",
+                "text": "1"
+              },
+              {
+                "label": "uml1",
+                "text": "0..1"
+              }
+            ],
+            "customData": [],
+            "linkedData": []
+          },
+          {
+            "id": "DEPP3eSCfy~J",
+            "endpoint1": {
+              "style": "None",
+              "connectedTo": "vEPPXgC~ki7U"
+            },
+            "endpoint2": {
+              "style": "None",
+              "connectedTo": "wEPPvUesYgKx"
+            },
+            "textAreas": [
+              {
+                "label": "uml0",
+                "text": "1"
+              },
+              {
+                "label": "uml1",
+                "text": "0..*"
+              }
+            ],
+            "customData": [],
+            "linkedData": []
+          },
+          {
+            "id": "DEPP4LX~FrJA",
+            "endpoint1": {
+              "style": "None",
+              "connectedTo": "vEPPXgC~ki7U"
+            },
+            "endpoint2": {
+              "style": "None",
+              "connectedTo": "wEPPays_B6DI"
+            },
+            "textAreas": [
+              {
+                "label": "uml0",
+                "text": "0..*"
+              },
+              {
+                "label": "uml1",
+                "text": "0..1"
+              }
+            ],
+            "customData": [],
+            "linkedData": []
+          }
+        ],
+        "groups": [],
+        "layers": []
+      },
+      "customData": [],
+      "linkedData": []
+    }
+  ],
+  "data": {
+    "collections": []
+  },
+  "accountId": 217564210
+}

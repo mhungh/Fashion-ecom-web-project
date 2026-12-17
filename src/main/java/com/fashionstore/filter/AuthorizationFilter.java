@@ -12,7 +12,7 @@ public final class AuthorizationFilter implements Filter {
             throws IOException, ServletException {
         HttpServletRequest http = (HttpServletRequest) request;
         SessionUser user = (SessionUser) request.getAttribute(SessionUser.SESSION_KEY);
-        Set<StaffRole> allowed = rolesFor(http.getRequestURI().substring(http.getContextPath().length()));
+        Set<StaffRole> allowed = rolesFor(http.getServletPath());
         if (user == null || !allowed.contains(user.role())) {
             HttpServletResponse out = (HttpServletResponse) response;
             out.setStatus(HttpServletResponse.SC_FORBIDDEN);
@@ -24,11 +24,11 @@ public final class AuthorizationFilter implements Filter {
     }
 
     static Set<StaffRole> rolesFor(String path) {
-        if (path.startsWith("/api/admin/inventory"))
+        if (path.equals("/api/admin/inventory") || path.equals("/api/admin/inventory/view"))
             return Set.of(StaffRole.ADMIN, StaffRole.INVENTORY_STAFF);
-        if (path.startsWith("/api/admin/orders"))
+        if (path.equals("/api/admin/orders"))
             return Set.of(StaffRole.ADMIN, StaffRole.SALES_STAFF);
-        if (path.startsWith("/api/admin/shipments"))
+        if (path.equals("/api/admin/shipments"))
             return Set.of(StaffRole.ADMIN, StaffRole.SALES_STAFF, StaffRole.INVENTORY_STAFF);
         if (path.equals("/api/admin/customers") || path.equals("/api/admin/staff"))
             return Set.of(StaffRole.ADMIN);

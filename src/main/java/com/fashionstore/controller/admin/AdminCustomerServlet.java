@@ -54,8 +54,7 @@ public class AdminCustomerServlet extends HttpServlet {
     @Override
     protected void doPost(HttpServletRequest request, HttpServletResponse response) throws IOException {
         request.setCharacterEncoding("UTF-8");
-        HttpSession session = request.getSession(false);
-        Object principal = session == null ? null : session.getAttribute(SessionUser.SESSION_KEY);
+        Object principal = request.getAttribute(SessionUser.SESSION_KEY);
 
         if (!(principal instanceof SessionUser admin) || admin.role() != StaffRole.ADMIN) {
             ServletSupport.text(response, 403, "Admin permission required");

@@ -1,6 +1,7 @@
 package com.fashionstore.filter;
 
 import com.fashionstore.dto.SessionUser;
+import com.fashionstore.controller.auth.AuthServletSupport;
 import jakarta.servlet.*;
 import jakarta.servlet.http.*;
 import java.io.IOException;
@@ -16,7 +17,7 @@ public final class CsrfFilter implements Filter {
         Object expected = session == null ? null : session.getAttribute(SessionUser.CSRF_KEY);
         String supplied = http.getHeader("X-CSRF-Token");
         if (!(expected instanceof String token) || supplied == null || !constantTime(token, supplied)
-                || !sameOriginIfPresent(http)) {
+                || !AuthServletSupport.sameOriginIfPresent(http)) {
             HttpServletResponse out = (HttpServletResponse) response;
             out.setStatus(HttpServletResponse.SC_FORBIDDEN);
             out.setContentType("application/json");
@@ -31,14 +32,5 @@ public final class CsrfFilter implements Filter {
     }
     private boolean constantTime(String a, String b) {
         return MessageDigest.isEqual(a.getBytes(StandardCharsets.UTF_8), b.getBytes(StandardCharsets.UTF_8));
-    }
-    private boolean sameOriginIfPresent(HttpServletRequest request) {
-        String origin = request.getHeader("Origin");
-        if (origin == null) return true;
-        StringBuilder expected = new StringBuilder(request.getScheme()).append("://").append(request.getServerName());
-        int port = request.getServerPort();
-        if (!(port == 80 && "http".equals(request.getScheme()))
-                && !(port == 443 && "https".equals(request.getScheme()))) expected.append(':').append(port);
-        return expected.toString().equals(origin);
     }
 }

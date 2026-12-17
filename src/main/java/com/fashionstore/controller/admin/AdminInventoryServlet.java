@@ -2,19 +2,17 @@ package com.fashionstore.controller.admin;
 
 import com.fashionstore.dao.InventoryItemDAO;
 import com.fashionstore.service.InventoryService;
-import com.fashionstore.util.TransactionManager;
+import com.fashionstore.controller.ServletSupport;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.annotation.WebServlet;
 import jakarta.servlet.http.*;
 import java.io.IOException;
-import javax.sql.DataSource;
 
 @WebServlet("/api/admin/inventory")
 public final class AdminInventoryServlet extends HttpServlet {
     private InventoryService service;
     @Override public void init() throws ServletException {
-        DataSource ds = AdminApiSupport.dataSource(getServletContext());
-        service = new InventoryService(new InventoryItemDAO(), new TransactionManager(ds));
+        service = new InventoryService(new InventoryItemDAO(), ServletSupport.transactionManager(getServletContext()));
     }
     @Override protected void doGet(HttpServletRequest req, HttpServletResponse resp) throws IOException {
         AdminApiSupport.actor(req);

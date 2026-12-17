@@ -21,6 +21,7 @@ public final class AuthenticationFilter implements Filter {
     @Override public void doFilter(ServletRequest request, ServletResponse response, FilterChain chain)
             throws IOException, ServletException {
         HttpServletRequest http = (HttpServletRequest) request;
+        ((HttpServletResponse) response).setHeader("Cache-Control", "no-store");
         HttpSession session = http.getSession(false);
         Object principal = session == null ? null : session.getAttribute(SessionUser.SESSION_KEY);
         if (!(principal instanceof SessionUser user)) {

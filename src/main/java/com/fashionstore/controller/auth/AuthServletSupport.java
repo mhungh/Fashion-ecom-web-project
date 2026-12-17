@@ -53,9 +53,22 @@ public final class AuthServletSupport {
             actual = request.getParameter("csrfToken");
         }
 
-        return expected != null && actual != null
+        return expected != null && actual != null && sameOriginIfPresent(request)
                 && MessageDigest.isEqual(expected.getBytes(StandardCharsets.UTF_8),
                 actual.getBytes(StandardCharsets.UTF_8));
+    }
+
+    /** Only trust the scheme/host/port configured by the Servlet container. */
+    public static boolean sameOriginIfPresent(HttpServletRequest request) {
+        String origin = request.getHeader("Origin");
+        if (origin == null) return true; // token validation remains mandatory
+        String host = request.getServerName();
+        if (host.contains(":") && !host.startsWith("[")) host = "[" + host + "]";
+        String scheme = request.getScheme();
+        int port = request.getServerPort();
+        boolean defaultPort = ("http".equals(scheme) && port == 80) || ("https".equals(scheme) && port == 443);
+        String expected = scheme + "://" + host + (defaultPort ? "" : ":" + port);
+        return expected.equals(origin);
     }
 
     public static long getUserId(HttpServletRequest request) {

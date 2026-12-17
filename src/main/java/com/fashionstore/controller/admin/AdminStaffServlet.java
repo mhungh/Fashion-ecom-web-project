@@ -24,8 +24,7 @@ public class AdminStaffServlet extends HttpServlet {
     }
 
     private SessionUser getAdmin(HttpServletRequest request) {
-        HttpSession session = request.getSession(false);
-        Object principal = session == null ? null : session.getAttribute(SessionUser.SESSION_KEY);
+        Object principal = request.getAttribute(SessionUser.SESSION_KEY);
 
         if (principal instanceof SessionUser admin && admin.role() == StaffRole.ADMIN) {
             return admin;
