@@ -2,21 +2,13 @@ package com.fashionstore.model;
 
 import java.time.OffsetDateTime;
 
-/**
- * Metadata ảnh sản phẩm. File ảnh nằm ngoài WAR; DB chỉ lưu đường dẫn tương đối.
- * Mỗi Product có tối đa một ảnh primary (ràng buộc ở ProductService, trong transaction).
- */
 public class ProductImage {
-
     private long id;
     private long productId;
-    private String imageUrl;
-    private boolean primary;
+    private String filename;
     private int sortOrder;
+    private boolean primary;
     private OffsetDateTime createdAt;
-
-    public ProductImage() {
-    }
 
     public long getId() {
         return id;
@@ -34,20 +26,12 @@ public class ProductImage {
         this.productId = productId;
     }
 
-    public String getImageUrl() {
-        return imageUrl;
+    public String getFilename() {
+        return filename;
     }
 
-    public void setImageUrl(String imageUrl) {
-        this.imageUrl = imageUrl;
-    }
-
-    public boolean isPrimary() {
-        return primary;
-    }
-
-    public void setPrimary(boolean primary) {
-        this.primary = primary;
+    public void setFilename(String filename) {
+        this.filename = filename;
     }
 
     public int getSortOrder() {
@@ -56,6 +40,14 @@ public class ProductImage {
 
     public void setSortOrder(int sortOrder) {
         this.sortOrder = sortOrder;
+    }
+
+    public boolean isPrimary() {
+        return primary;
+    }
+
+    public void setPrimary(boolean primary) {
+        this.primary = primary;
     }
 
     public OffsetDateTime getCreatedAt() {

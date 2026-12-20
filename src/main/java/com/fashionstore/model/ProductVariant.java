@@ -2,24 +2,14 @@ package com.fashionstore.model;
 
 import java.math.BigDecimal;
 
-/**
- * Biến thể bán được (SKU) của một sản phẩm: màu, size, giá.
- * Không lưu số lượng tồn; tồn nằm ở InventoryItem theo SKU.
- * active=true: mua được; false: không mua được nhưng vẫn hiện trong đơn cũ.
- */
 public class ProductVariant {
-
     private long id;
     private long productId;
     private String sku;
-    private String variantName;
     private String size;
     private String color;
     private BigDecimal price;
-    private boolean active = true;
-
-    public ProductVariant() {
-    }
+    private boolean active;
 
     public long getId() {
         return id;
@@ -43,14 +33,6 @@ public class ProductVariant {
 
     public void setSku(String sku) {
         this.sku = sku;
-    }
-
-    public String getVariantName() {
-        return variantName;
-    }
-
-    public void setVariantName(String variantName) {
-        this.variantName = variantName;
     }
 
     public String getSize() {

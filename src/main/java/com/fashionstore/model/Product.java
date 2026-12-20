@@ -1,19 +1,11 @@
 package com.fashionstore.model;
 
-/**
- * Thông tin chung của sản phẩm. Giá và SKU nằm ở {@link ProductVariant}.
- * active=true: hiện trên catalog/home/search; false: ẩn, đơn cũ vẫn hiển thị.
- */
 public class Product {
-
     private long id;
     private long categoryId;
     private String name;
     private String description;
-    private boolean active = true;
-
-    public Product() {
-    }
+    private boolean active;
 
     public long getId() {
         return id;

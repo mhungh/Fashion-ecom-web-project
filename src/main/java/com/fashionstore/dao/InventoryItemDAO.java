@@ -10,6 +10,17 @@ public final class InventoryItemDAO {
     private static final String COLUMNS =
             "id, inventory_id, variant_id, sku, on_hand, reserved, updated_at";
 
+    /** Called after inserting the variant on this same transaction. */
+    public void createEmpty(Connection c, long variantId, String sku) throws SQLException {
+        String sql = "INSERT INTO inventory_items (inventory_id, variant_id, sku, on_hand, reserved)"
+                + " VALUES (1, ?, ?, 0, 0)";
+        try (PreparedStatement ps = c.prepareStatement(sql)) {
+            ps.setLong(1, variantId);
+            ps.setString(2, sku);
+            if (ps.executeUpdate() != 1) throw new SQLException("Inventory item was not created");
+        }
+    }
+
     public List<InventoryItem> findAll(Connection connection) throws SQLException {
         try (PreparedStatement ps = connection.prepareStatement(
                 "SELECT " + COLUMNS + " FROM inventory_items ORDER BY sku");
