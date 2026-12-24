@@ -1,0 +1,25 @@
+<%@ page pageEncoding="UTF-8" %>
+<c:set var="preview" value="${product.preview}"/>
+<c:url var="detailUrl" value="/store/product">
+    <c:param name="id" value="${product.id}"/>
+    <c:param name="color" value="${preview.name}"/>
+</c:url>
+<article class="product-card" data-product="${fn:escapeXml(product.code)}">
+    <figure>
+        <a href="${fn:escapeXml(detailUrl)}">
+            <c:if test="${preview.front > 0}">
+                <img src="${base}/media?id=${preview.front}" alt="${fn:escapeXml(product.name)}" loading="lazy">
+                <img src="${base}/media?id=${preview.closeup}" alt="" loading="lazy"
+                     class="close-up ${preview.zoom ? 'crop' : ''}">
+            </c:if>
+            <c:if test="${preview.front == 0}"><span class="no-image">MỘC</span></c:if>
+        </a>
+        <button type="button" class="toggle" aria-expanded="false"
+                aria-controls="${area}-${product.id}">Chọn màu &amp; kích cỡ</button>
+    </figure>
+    <p class="category"><c:out value="${product.category}"/></p>
+    <h3><a href="${fn:escapeXml(detailUrl)}"><c:out value="${product.name}"/></a></h3>
+    <p class="price"><fmt:formatNumber value="${product.price}" pattern="#,##0.##"/> ₫</p>
+    <c:set var="quick" value="${true}"/>
+    <%@ include file="choices.jspf" %>
+</article>

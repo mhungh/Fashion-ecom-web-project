@@ -1,0 +1,30 @@
+<%@ page pageEncoding="UTF-8" %>
+<footer class="store-footer">
+    <section>
+        <h2 class="signature">MỘC</h2>
+        <p>Thời trang tối giản cho mỗi ngày.</p>
+    </section>
+    <nav aria-label="Khám phá">
+        <strong>Khám phá</strong>
+        <a href="${store}?section=all">Tất cả sản phẩm</a>
+        <a href="${store}?section=collections">Bộ sưu tập</a>
+        <a href="${store}?section=best">Bán chạy</a>
+    </nav>
+    <address>
+        <strong>Liên hệ</strong>
+        28 Tràng Tiền, Hoàn Kiếm, Hà Nội
+        <a href="tel:19006868">1900 6868</a>
+        <a href="mailto:cskh@mocstore.vn">cskh@mocstore.vn</a>
+    </address>
+    <small>© 2026 MỘC</small>
+</footer>
+<dialog id="cart" aria-labelledby="bag-title">
+    <header class="row">
+        <h2 id="bag-title">Giỏ hàng</h2>
+        <button id="close" aria-label="Đóng giỏ hàng">×</button>
+    </header>
+    <div id="bag-content"><jsp:include page="bag.jsp"/></div>
+    <button class="black" id="continue">Tiếp tục mua sắm</button>
+</dialog>
+</body>
+</html>

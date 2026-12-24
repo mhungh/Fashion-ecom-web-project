@@ -1,0 +1,36 @@
+<%@ page pageEncoding="UTF-8" %>
+<!doctype html>
+<html lang="vi">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <title>MỘC — <c:out value="${title}"/></title>
+    <link rel="stylesheet" href="${base}/assets/css/store.css">
+    <script defer src="${base}/assets/js/catalog.js"></script>
+</head>
+<body>
+<header>
+    <div class="header-inner">
+        <a class="wordmark" href="${store}" aria-label="Mộc, trang chủ">MỘC</a>
+        <nav aria-label="Cửa hàng">
+            <a href="${store}?section=women">Nữ</a>
+            <a href="${store}?section=men">Nam</a>
+            <a href="${store}?section=best">Bán chạy</a>
+            <a href="${store}?section=collections">Bộ sưu tập</a>
+        </nav>
+        <div class="actions">
+            <button id="search" aria-label="Tìm kiếm" aria-expanded="false" aria-controls="find">
+                <span class="magnifier"></span><span class="search-text">Tìm kiếm</span>
+            </button>
+            <button id="bag" aria-label="Giỏ hàng, ${count} sản phẩm">
+                <span class="bag-icon"></span><span id="count">${count}</span>
+            </button>
+        </div>
+    </div>
+    <form id="find" role="search" method="get" action="${store}" hidden>
+        <input type="hidden" name="section" value="all">
+        <input type="search" name="q" aria-label="Từ khóa" value="${fn:escapeXml(filters.q)}"
+               placeholder="Tìm theo tên, màu hoặc bộ sưu tập" maxlength="150" required>
+        <button>Tìm</button>
+    </form>
+</header>

@@ -1,0 +1,39 @@
+<%@ page pageEncoding="UTF-8" %>
+<form class="catalog-filters" action="${store}#catalog" method="get" aria-label="Bộ lọc sản phẩm">
+    <input type="hidden" name="section" value="${section}">
+    <input type="hidden" name="q" value="${fn:escapeXml(filters.q)}">
+    <strong>Bộ lọc</strong>
+    <select name="kind" aria-label="Danh mục">
+        <option value="">Danh mục</option>
+        <c:forEach var="k" items="${categories}">
+            <option ${filters.kind eq k ? 'selected' : ''}><c:out value="${k}"/></option>
+        </c:forEach>
+    </select>
+    <select name="color" aria-label="Màu sắc">
+        <option value="">Màu sắc</option>
+        <c:forEach var="color" items="${colors}">
+            <option ${filters.color eq color ? 'selected' : ''}><c:out value="${color}"/></option>
+        </c:forEach>
+    </select>
+    <select name="size" aria-label="Kích cỡ">
+        <option value="">Kích cỡ</option>
+        <c:forEach var="size" items="${sizes}">
+            <option ${filters.size eq size ? 'selected' : ''}><c:out value="${size}"/></option>
+        </c:forEach>
+    </select>
+    <select name="price" aria-label="Mức giá">
+        <option value="">Mức giá</option>
+        <option value="low" ${filters.price eq 'low' ? 'selected' : ''}>Dưới 1 triệu</option>
+        <option value="mid" ${filters.price eq 'mid' ? 'selected' : ''}>1 – 1,5 triệu</option>
+        <option value="high" ${filters.price eq 'high' ? 'selected' : ''}>Trên 1,5 triệu</option>
+    </select>
+    <a class="reset" href="${store}?section=${section}#catalog">Xóa bộ lọc</a>
+    <output>${fn:length(items)} sản phẩm</output>
+    <select name="sort" aria-label="Sắp xếp">
+        <option value="">${section eq 'best' ? 'Bán chạy' : 'Mới nhất'}</option>
+        <option value="price-asc" ${filters.sort eq 'price-asc' ? 'selected' : ''}>Giá tăng dần</option>
+        <option value="price-desc" ${filters.sort eq 'price-desc' ? 'selected' : ''}>Giá giảm dần</option>
+        <option value="name-asc" ${filters.sort eq 'name-asc' ? 'selected' : ''}>Tên A – Z</option>
+    </select>
+    <noscript><button type="submit">Lọc</button></noscript>
+</form>
