@@ -1,0 +1,29 @@
+<%@ page pageEncoding="UTF-8" %>
+<form class="${quick ? 'quick-buy' : 'buy'}" action="${store}/bag" method="post"
+      id="${area}-${product.id}" aria-label="${fn:escapeXml(product.name)}" ${quick ? 'hidden' : ''}>
+    <input type="hidden" name="csrf" value="${csrf}">
+    <input type="hidden" name="action" value="add">
+    <input type="hidden" name="variantId" value="">
+    <fieldset class="${quick ? 'colors' : 'variant'}" aria-label="Chọn màu">
+        <c:forEach var="colour" items="${product.colours}" varStatus="position">
+            <button type="button" data-color="${position.index}" aria-label="${fn:escapeXml(colour.name)}"
+                    title="${fn:escapeXml(colour.name)}" aria-pressed="${not quick and colour eq preview}"
+                    data-initial="${colour eq preview}" data-front="${colour.front}" data-closeup="${colour.closeup}"
+                    data-zoom="${colour.zoom}">
+                <span class="swatch" style="background-color:${colour.hex}"></span>
+            </button>
+        </c:forEach>
+        <span aria-live="polite"><c:out value="${quick ? 'Chọn màu' : preview.name}"/></span>
+    </fieldset>
+    <c:forEach var="colour" items="${product.colours}" varStatus="position">
+        <fieldset class="${quick ? 'sizes' : 'choices'}" data-group="${position.index}" aria-label="Chọn kích cỡ"
+                  ${quick or colour ne preview ? 'hidden' : ''}>
+            <c:forEach var="variant" items="${colour.variants}">
+                <button type="button" data-id="${variant.id}" data-price="${variant.price}" aria-pressed="false"
+                        ${variant.available <= 0 ? 'disabled' : ''}><c:out value="${variant.size}"/></button>
+            </c:forEach>
+            <small hidden>Tạm hết hàng</small>
+        </fieldset>
+    </c:forEach>
+    <button class="${quick ? 'add' : 'black'}" type="submit" disabled ${quick ? 'hidden' : ''}>Thêm vào giỏ &nbsp; →</button>
+</form>

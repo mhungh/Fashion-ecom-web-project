@@ -1,0 +1,28 @@
+--- a/src/main/java/com/fashionstore/controller/admin/AdminVariantServlet.java
++++ b/src/main/java/com/fashionstore/controller/admin/AdminVariantServlet.java
+@@ -17,7 +17,7 @@
+ 
+     @Override
+     protected void get(HttpServletRequest req, HttpServletResponse res) throws SQLException, IOException {
+-        String body = CatalogDatabase.transaction(c -> {
++        String body = CatalogDatabase.transaction(AdminApiSupport.dataSource(getServletContext()).getConnection(), c -> {
+             if (req.getParameter("id") != null) return CatalogJson.json(dao.get(c, id(req, "id")));
+             return CatalogJson.listProductVariant(dao.list(c, id(req, "productId"), false));
+         });
+@@ -28,14 +28,14 @@
+     protected void post(HttpServletRequest req, HttpServletResponse res) throws SQLException, IOException {
+         String action = value(req, "action");
+         if (action.equals("create")) {
+-            long key = CatalogDatabase.transaction(c ->
++            long key = CatalogDatabase.transaction(AdminApiSupport.dataSource(getServletContext()).getConnection(), c ->
+                     service.createVariant(c, id(req, "productId"), value(req, "sku"),
+                         value(req, "size"), value(req, "color"), value(req, "price")));
+             result(res, 201, "{\"id\":" + key + "}");
+             return;
+         }
+         long key = id(req, "id");
+-        CatalogDatabase.transaction(c -> {
++        CatalogDatabase.transaction(AdminApiSupport.dataSource(getServletContext()).getConnection(), c -> {
+             switch (action) {
+                 case "update":
+                     service.updateVariant(c, key, value(req, "sku"), value(req, "size"),
