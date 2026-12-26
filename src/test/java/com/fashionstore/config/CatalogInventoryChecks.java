@@ -127,4 +127,29 @@ final class CatalogInventoryChecks {
         assertThrows(ConflictException.class,()->inventory.adjust(f.variant(),1));
         assertEquals(Integer.MAX_VALUE,tx.inTransaction(c->dao.findByVariant(c,f.variant())).onHand());
     }
+    static void inventoryAdjustmentRetry(TransactionManager tx) {
+        Fixture f = fixture(tx);
+        var dao = new InventoryItemDAO();
+        var inventory = new InventoryService(dao, tx);
+
+        inventory.adjust(f.variant(), 10);
+
+        // Employee A: committed, but response was lost.
+        inventory.adjust(f.variant(), 5);
+
+        // Employee B: independent adjustment.
+        inventory.adjust(f.variant(), -5);
+
+        assertEquals(10, tx.inTransaction(c -> dao.findByVariant(c, f.variant())).onHand());
+
+        // Employee A retries the original operation.
+        inventory.adjust(f.variant(), 5);
+
+        var stock = tx.inTransaction(c -> dao.findByVariant(c, f.variant()));
+
+        System.out.println("Expected stock: 10");
+        System.out.println("Actual stock: " + stock.onHand());
+
+        assertEquals(15, stock.onHand());
+    }
 }

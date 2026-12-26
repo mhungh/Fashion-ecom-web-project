@@ -49,6 +49,7 @@ psql -X -W -v ON_ERROR_STOP=1 --single-transaction -f database/migrations/V007__
 psql -X -W -v ON_ERROR_STOP=1 -f database/checks/03_checkout_preflight.sql
 # DỪNG nếu bất kỳ count > 0; chỉ chạy V008 khi đã đối soát mapping thật.
 psql -X -W -v ON_ERROR_STOP=1 --single-transaction -f database/migrations/V008__checkout_references.sql
+psql -X -W -v ON_ERROR_STOP=1 --single-transaction -f database/migrations/V009__email_outbox.sql
 ```
 
 Branch đã có schema 001/002: kiểm tra phiên bản và cấu trúc thật trước, chạy preflight rồi migration 003; không chạy lại baseline một cách mù quáng (baseline có đoạn import payment cũ). Nếu tìm thấy orphan/mismatch, dừng lại và xác minh mapping với người phụ trách; không xóa khách hàng/order/history để ép constraint thành công. Nếu validation fail, 003 rollback toàn bộ; không tự sửa dữ liệu.

@@ -83,6 +83,7 @@ class DatabaseFoundationIT {
         apply("database/migrations/V006__auth_session_version.sql");
         apply("database/migrations/V007__checkout_schema.sql");
         apply("database/migrations/V008__checkout_references.sql");
+        apply("database/migrations/V009__email_outbox.sql");
         initialAdmin=new com.fashionstore.service.StaffService(tx).bootstrapFirstAdmin("bootstrap-"+UUID.randomUUID()+"@example.invalid",PASSWORD);
     }
 
@@ -91,7 +92,11 @@ class DatabaseFoundationIT {
     @Test void checkoutConcurrentLastStock() throws Exception { CheckoutChecks.competingBuyers(tx,true); }
     @Test void checkoutConcurrentLastCouponUse() throws Exception { CheckoutChecks.competingBuyers(tx,false); }
     @Test void checkoutCollectCodOnce() { CheckoutChecks.collectCod(tx,initialAdmin); }
-
+    @Test void emailOutboxLifecycleAndRetry() { CheckoutChecks.emailOutboxLifecycleAndRetry(tx,initialAdmin); }
+    @RepeatedTest(3)
+    void concurrentCancelAndDispatch() throws Exception {
+        CheckoutChecks.concurrentCancelAndDispatch(tx, initialAdmin);
+    }
     private static String endpoint(URI uri) {
         return uri.getHost().toLowerCase(java.util.Locale.ROOT).replaceFirst("-pooler\\.", ".")
                 + ":" + (uri.getPort() == -1 ? 5432 : uri.getPort());
@@ -142,6 +147,10 @@ class DatabaseFoundationIT {
             return null;
         });
         assertThrows(IllegalArgumentException.class, () -> auth.login(email, newPassword));
+    }
+    @Test
+    void inventoryAdjustmentRetry() {
+        CatalogInventoryChecks.inventoryAdjustmentRetry(tx);
     }
 
     @Test void staffRoleAndMigrationForeignKeys() {

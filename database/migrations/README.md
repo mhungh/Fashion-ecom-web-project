@@ -13,6 +13,7 @@
 | 007 | `database/migrations/V007__checkout_schema.sql` | Coupon, Payment COD và idempotency |
 | Kiểm tra | `database/checks/03_checkout_preflight.sql` | Kiểm tra ID Coupon/Payment và liên kết chính |
 | 008 | `database/migrations/V008__checkout_references.sql` | FK order_coupons, order_payments và payment chính của order |
+| 009 | `database/migrations/V009__email_outbox.sql` | Outbox thông báo email, unique theo đơn/sự kiện |
 
 Chạy theo thứ tự trên branch mới; đối với branch đã có 001/002, xác nhận đúng cấu trúc rồi chạy preflight và 003. Mỗi script cập nhật chạy trong transaction riêng với `psql -X -v ON_ERROR_STOP=1 --single-transaction`. Không dùng `DROP`, `TRUNCATE` hoặc reset DB dùng chung. 003 có thể chạy lại trên chính schema đã áp dụng; nếu có bản ghi mồ côi, toàn bộ 003 phải rollback. Không sửa lịch sử hoặc tạo user giả để làm constraint pass.
 

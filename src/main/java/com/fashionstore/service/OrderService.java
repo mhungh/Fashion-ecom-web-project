@@ -18,6 +18,7 @@ public final class OrderService {
     private final ShipmentDAO shipments;
     private final InventoryService inventory;
     private final TransactionManager transactions;
+    private final EmailOutboxDAO emails = new EmailOutboxDAO();
 
     public OrderService(OrderDAO orders, OrderItemDAO items, OrderStatusHistoryDAO history,
                         ShipmentDAO shipments, InventoryService inventory, TransactionManager transactions) {
@@ -47,6 +48,7 @@ public final class OrderService {
             if (!isStaffTransitionAllowed(current.status(), target))
                 throw new ConflictException("Order transition is not allowed");
             change(c, current.id(), current.status(), target, actorId, reason);
+            if (target == OrderStatus.CONFIRMED) emails.enqueue(c, current.id(), target);
             return requireOrder(c, id, false);
         });
     }
@@ -104,6 +106,7 @@ public final class OrderService {
                         OrderItem.calculateLineTotal(line.unitPrice(), line.quantity())));
             }
             history.append(c, orderId, null, OrderStatus.PENDING, null, "Created by checkout");
+            emails.enqueue(c, orderId, OrderStatus.PENDING);
             return orderId;
         } catch (SQLException e) {
             throw new DataAccessException("Order creation failed", e);

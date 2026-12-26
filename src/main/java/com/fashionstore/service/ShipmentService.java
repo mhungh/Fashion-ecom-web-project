@@ -17,6 +17,7 @@ public final class ShipmentService {
     private final OrderStatusHistoryDAO history;
     private final InventoryService inventory;
     private final TransactionManager transactions;
+    private final EmailOutboxDAO emails = new EmailOutboxDAO();
 
     public ShipmentService(ShipmentDAO shipments, OrderDAO orders, OrderItemDAO items,
                            OrderStatusHistoryDAO history, InventoryService inventory,
@@ -79,6 +80,7 @@ public final class ShipmentService {
             inventory.deduct(c, item.variantId(), item.quantity());
         }
         history.append(c, order.id(), OrderStatus.PROCESSING, OrderStatus.SHIPPED, actor, reason(reason));
+        emails.enqueue(c, order.id(), OrderStatus.SHIPPED);
     }
 
     private void deliver(Connection c, Shipment shipment, Order order, long actor, String reason) throws SQLException {
