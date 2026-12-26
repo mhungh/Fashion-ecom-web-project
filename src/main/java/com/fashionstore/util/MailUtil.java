@@ -40,7 +40,7 @@ public final class MailUtil {
         message.setFrom(new InternetAddress(config.from(),true));
         message.setRecipient(Message.RecipientType.TO,to);
         message.setSubject(subject,StandardCharsets.UTF_8.name());
-        message.setText(body,StandardCharsets.UTF_8.name());
+        message.setText(body, StandardCharsets.UTF_8.name(), "html");
         message.setSentDate(new Date());
         if (config.username().isEmpty()) Transport.send(message);
         else Transport.send(message,config.username(),config.password());

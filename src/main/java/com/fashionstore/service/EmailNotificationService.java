@@ -3,6 +3,7 @@ package com.fashionstore.service;
 import com.fashionstore.dao.EmailOutboxDAO;
 import com.fashionstore.model.EmailNotification;
 import com.fashionstore.util.TransactionManager;
+import com.fashionstore.util.OrderEmailTemplate;
 import jakarta.mail.MessagingException;
 import java.util.UUID;
 import java.util.logging.Logger;
@@ -39,26 +40,10 @@ public final class EmailNotificationService {
     }
 
     public static String subject(EmailNotification mail) {
-        String event = switch (mail.eventType()) {
-            case PENDING -> "Đã tiếp nhận đơn hàng";
-            case CONFIRMED -> "Đơn hàng đã được xác nhận";
-            case SHIPPED -> "Đơn hàng đã xuất kho";
-            default -> throw new IllegalArgumentException("Unsupported email event");
-        };
-        return "Fashion Store - "+event+" "+mail.orderNumber();
+        return OrderEmailTemplate.subject(mail);
     }
 
     public static String body(EmailNotification mail) {
-        String event = switch (mail.eventType()) {
-            case PENDING -> "Cảm ơn bạn đã đặt hàng. Đơn hàng đang chờ nhân viên xác nhận.";
-            case CONFIRMED -> "Nhân viên đã xác nhận đơn hàng của bạn và sẽ chuẩn bị xuất kho.";
-            case SHIPPED -> "Đơn hàng của bạn đã được xuất kho. Vui lòng theo dõi thông tin vận chuyển.";
-            default -> throw new IllegalArgumentException("Unsupported email event");
-        };
-        String shipping = mail.carrier()==null ? "" :
-                "\nĐơn vị vận chuyển: "+mail.carrier()+"\nMã vận đơn: "+mail.trackingNumber()+"\n";
-        return event+"\n\nMã đơn: "+mail.orderNumber()+"\n"+mail.itemSummary()
-                +"\nTổng thanh toán: "+mail.orderTotal().toPlainString()+" VND\n"+shipping
-                +"\nFashion Store";
+        return OrderEmailTemplate.render(mail);
     }
 }
