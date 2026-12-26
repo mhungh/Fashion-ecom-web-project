@@ -13,6 +13,6 @@
 <label>Phường / xã<input name="ward" maxlength="100" required value="<c:out value='${address.ward}'/>"></label>
 <label>Quận / huyện (không bắt buộc)<input name="district" maxlength="100" value="<c:out value='${address.district}'/>"></label>
 <label>Tỉnh / thành phố<input name="city" maxlength="100" required autocomplete="address-level1" value="<c:out value='${address.city}'/>"></label>
-<label class="check-label"><input type="checkbox" name="isDefault" value="true" <c:if test="${address.default}">checked</c:if>> Đặt làm mặc định</label>
+<label class="check-label"><input type="checkbox" name="isDefault" value="true" <<c:if test="${address['default']}">checked</c:if>> Đặt làm mặc định</label>
 <div class="row-actions"><button type="submit">Lưu địa chỉ</button><a class="secondary" href="<c:url value='/customer/address'/>">Hủy</a></div>
 </form></section></main></body></html>

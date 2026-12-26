@@ -10,12 +10,12 @@
 <div class="address-list">
 <c:forEach var="a" items="${addresses}">
   <article class="address-card">
-    <c:if test="${a.default}"><span class="default-label">Mặc định</span></c:if>
+    <c:if test="${a['default']}"><span class="default-label">Mặc định</span></c:if>
     <h2><c:out value="${a.street}"/></h2>
     <p><c:out value="${a.ward}"/><c:if test="${not empty a.district}">, <c:out value="${a.district}"/></c:if>, <c:out value="${a.city}"/></p>
     <div class="row-actions">
       <c:url var="edit" value="/customer/address"><c:param name="edit" value="${a.id}"/></c:url><a class="secondary" href="<c:out value='${edit}'/>">Sửa</a>
-      <c:if test="${not a.default}"><form method="post" action="<c:url value='/customer/address'/>">
+      <c:if test="${not a['default']}"><form method="post" action="<c:url value='/customer/address'/>">
         <input type="hidden" name="view" value="1"><input type="hidden" name="csrfToken" value="<c:out value='${csrfToken}'/>"><input type="hidden" name="id" value="${a.id}"><input type="hidden" name="action" value="setDefault">
         <button class="secondary">Đặt mặc định</button></form></c:if>
       <form method="post" action="<c:url value='/customer/address'/>" data-confirm="Xóa địa chỉ này?">
