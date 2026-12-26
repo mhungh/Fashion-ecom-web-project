@@ -6,6 +6,12 @@ import java.util.Set;
 import static org.junit.jupiter.api.Assertions.*;
 
 class AuthorizationFilterTest {
+    @Test void orderViewMatchesOrderApi() {
+        assertEquals(Set.of(StaffRole.ADMIN, StaffRole.SALES_STAFF),
+                AuthorizationFilter.rolesFor("/api/admin/orders/view"));
+        assertTrue(AuthorizationFilter.rolesFor("/api/admin/orders/view/extra").isEmpty());
+    }
+
     @Test void explicitEndpointsAndFailClosed() {
         assertEquals(Set.of(StaffRole.ADMIN, StaffRole.INVENTORY_STAFF),
                 AuthorizationFilter.rolesFor("/api/admin/inventory/view"));

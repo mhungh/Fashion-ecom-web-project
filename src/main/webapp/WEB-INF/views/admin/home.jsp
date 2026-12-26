@@ -16,7 +16,7 @@
 </c:if>
 <c:if test="${staffRole eq 'ADMIN' or staffRole eq 'SALES_STAFF'}">
   <a class="staff-tile" href="<c:url value='/api/admin/payments'/>">Thanh toán COD<small>Tra cứu và xác nhận tiền đã thu</small></a>
-  <a class="staff-tile" href="<c:url value='/api/admin/orders'/>">Đơn hàng<small>API danh sách hiện tại; giao diện hoàn thiện ở Task 6</small></a>
+  <a class="staff-tile" href="<c:url value='/api/admin/orders/view'/>">Đơn hàng<small>Tra cứu, xác nhận, xử lý và hủy đơn</small></a>
 </c:if>
 <a class="staff-tile" href="<c:url value='/api/admin/shipments'/>">Vận chuyển<small>API vận đơn hiện tại</small></a>
 </div></section></main></body></html>

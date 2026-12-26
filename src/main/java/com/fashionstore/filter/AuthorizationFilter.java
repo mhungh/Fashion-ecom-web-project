@@ -29,7 +29,7 @@ public final class AuthorizationFilter implements Filter {
         if (path.equals("/api/admin/inventory") || path.equals("/api/admin/inventory/view"))
             return Set.of(StaffRole.ADMIN, StaffRole.INVENTORY_STAFF);
         if (path.equals("/api/admin/coupons")) return Set.of(StaffRole.ADMIN);
-        if (path.equals("/api/admin/orders") || path.equals("/api/admin/payments"))
+        if (path.equals("/api/admin/orders") || path.equals("/api/admin/orders/view") || path.equals("/api/admin/payments"))
             return Set.of(StaffRole.ADMIN, StaffRole.SALES_STAFF);
         if (path.equals("/api/admin/shipments"))
             return Set.of(StaffRole.ADMIN, StaffRole.SALES_STAFF, StaffRole.INVENTORY_STAFF);

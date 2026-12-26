@@ -1,0 +1,45 @@
+/* Mộc commerce screens; extends the existing catalog/account design tokens. */
+.order-admin-shell{max-width:1350px;display:grid;gap:1.25rem}
+.order-heading{display:flex;align-items:center;justify-content:space-between;gap:1rem;flex-wrap:wrap}
+.order-heading h1{margin:.2rem 0 .5rem}
+.order-heading p{margin:0}
+.order-panel{background:#fff;border:1px solid var(--border);border-radius:10px;padding:clamp(1rem,2.8vw,1.8rem);min-width:0;overflow-wrap:anywhere}
+.order-panel h2{font-family:Georgia,serif;font-size:1.5rem;font-weight:500;margin:0 0 1rem}
+.order-panel h3{font-size:1rem;margin:1rem 0 .6rem}
+.order-panel p{margin:.65rem 0}
+.order-subtle{color:var(--muted);font-size:.88rem;overflow-wrap:anywhere}
+.order-code{font-size:1.05rem!important;overflow-wrap:anywhere;font-family:inherit!important;font-weight:600!important}
+.order-actions{display:flex;flex-wrap:wrap;align-items:center;gap:.75rem}
+.order-actions a,.order-actions button{white-space:normal;text-align:center}
+.order-stack{display:grid;gap:1rem;min-width:0}
+.order-stack[hidden],.message[hidden]{display:none}
+.order-detail-grid{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(250px,1fr);gap:1rem;align-items:start}
+.order-money,.order-info{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:.6rem 1rem;margin:1rem 0}
+.order-money dd,.order-info dd{margin:0;text-align:right;overflow-wrap:anywhere}
+.order-money{padding:1rem 0 0;border-top:1px solid var(--border);font-variant-numeric:tabular-nums}
+.order-grand{font-size:1.08rem;font-weight:700;color:var(--olive);padding-top:.65rem;border-top:1px solid var(--border)}
+.order-badge{display:inline-block;font-size:.78rem;font-weight:650;border-radius:5px;padding:.3rem .6rem;background:#eeeee9;color:#41463d;white-space:normal}
+.order-badge[data-state=PENDING]{background:#f8ebcc;color:#73581f}
+.order-badge[data-state=CONFIRMED],.order-badge[data-state=PROCESSING]{background:#e4eaea;color:#304e50}
+.order-badge[data-state=SHIPPED],.order-badge[data-state=IN_TRANSIT]{background:#e4eaf4;color:#324c79}
+.order-badge[data-state=DELIVERED],.order-badge[data-state=PAID]{background:#e4efdf;color:#305632}
+.order-badge[data-state=CANCELLED],.order-badge[data-state=FAILED],.order-badge[data-state=REFUNDED]{background:#f8e5e1;color:#8a3c32}
+.order-tabs{display:flex;gap:.6rem 1.6rem;flex-wrap:wrap;border-bottom:1px solid var(--border)}
+.order-tabs a{display:block;padding:.55rem 0 .8rem;color:var(--muted)}
+.order-tabs .selected{font-weight:700;color:var(--olive);border-bottom:2px solid var(--olive)}
+.order-filters{display:grid;gap:1rem;align-items:end;grid-template-columns:minmax(145px,.8fr) minmax(180px,1fr) minmax(210px,1fr)}
+.order-lookup{display:flex;align-items:end;gap:.5rem}
+.order-lookup label,.order-filters label,.order-command label{min-width:0}
+.order-lookup button{white-space:nowrap}
+.order-table td,.order-table th{vertical-align:top}
+.order-table th{font-size:.85rem;color:var(--muted)}
+.order-table .order-code{font-size:.9rem!important}
+.order-table td:last-child{min-width:100px}
+.order-table button{font-size:.85rem}
+.order-block{display:block;margin-top:.3rem}
+.order-command{display:grid;gap:.8rem;margin:1rem 0 0}
+.order-command textarea{resize:vertical;min-height:75px}
+.order-command .danger{background:white;color:#972d24;border-color:#b85248}
+.order-command button:focus-visible,.order-admin-shell a:focus-visible,.order-admin-shell input:focus-visible{outline:2px solid #566c4d;outline-offset:3px}
+@media(max-width:900px){.order-filters{grid-template-columns:repeat(2,minmax(0,1fr))}.order-detail-grid{grid-template-columns:1fr}}
+@media(max-width:570px){.order-admin-shell{padding:1rem}.order-filters{grid-template-columns:1fr}.order-admin-shell .order-lookup{align-items:end}.order-detail-grid{display:block}.order-detail-grid>.order-stack{margin-top:1rem}.order-table{min-width:510px}.site-header{align-items:flex-start;flex-wrap:wrap}}
