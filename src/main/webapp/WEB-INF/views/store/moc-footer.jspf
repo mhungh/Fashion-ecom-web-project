@@ -1,0 +1,28 @@
+<%@ page pageEncoding="UTF-8" %>
+<footer class="store-footer">
+    <section>
+        <h2 class="signature">MỘC</h2>
+        <p>Thời trang tối giản cho mỗi ngày.</p>
+    </section>
+    <nav aria-label="Khám phá">
+        <strong>Khám phá</strong>
+        <a href="<c:url value='/store/catalog'/>#catalog">Tất cả sản phẩm</a>
+    </nav>
+    <nav aria-label="Tài khoản">
+        <strong>Tài khoản</strong>
+        <c:choose>
+            <c:when test="${isCustomer}">
+                <a href="<c:url value='/customer/profile'/>">Thông tin cá nhân</a>
+                <a href="<c:url value='/customer/cart'/>">Giỏ hàng</a>
+            </c:when>
+            <c:when test="${isStaff}">
+                <a href="<c:url value='/api/admin/home'/>">Quản trị</a>
+            </c:when>
+            <c:otherwise>
+                <a href="<c:url value='/auth/login'/>">Đăng nhập</a>
+                <a href="<c:url value='/auth/register'/>">Đăng ký</a>
+            </c:otherwise>
+        </c:choose>
+    </nav>
+    <small>© 2026 MỘC</small>
+</footer>

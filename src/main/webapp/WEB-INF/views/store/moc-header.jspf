@@ -1,0 +1,32 @@
+<%@ page pageEncoding="UTF-8" %>
+<header>
+    <div class="header-inner">
+        <a class="wordmark" href="<c:url value='/store/catalog'/>" aria-label="Mộc, trang chủ">MỘC</a>
+        <nav aria-label="Cửa hàng">
+            <a href="<c:url value='/store/catalog'/>#catalog">Sản phẩm</a>
+            <c:choose>
+                <c:when test="${isCustomer}">
+                    <a href="<c:url value='/customer/cart'/>">Giỏ hàng</a>
+                    <a href="<c:url value='/customer/profile'/>">Tài khoản</a>
+                </c:when>
+                <c:when test="${isStaff}">
+                    <a href="<c:url value='/api/admin/home'/>">Quản trị</a>
+                </c:when>
+                <c:otherwise>
+                    <a href="<c:url value='/auth/login'/>">Đăng nhập</a>
+                    <a href="<c:url value='/auth/register'/>">Đăng ký</a>
+                </c:otherwise>
+            </c:choose>
+        </nav>
+        <div class="actions">
+            <button type="button" id="search" aria-label="Tìm kiếm" aria-expanded="true" aria-controls="find" hidden>
+                <span class="magnifier"></span><span class="search-text">Tìm kiếm</span>
+            </button>
+        </div>
+    </div>
+    <form id="find" role="search" method="get" action="<c:url value='/store/catalog'/>">
+        <input type="search" name="q" aria-label="Từ khóa" value="<c:out value='${q}'/>"
+               placeholder="Tìm theo tên hoặc mô tả sản phẩm" maxlength="150">
+        <button type="submit">Tìm</button>
+    </form>
+</header>
