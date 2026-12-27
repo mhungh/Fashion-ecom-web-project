@@ -4,6 +4,8 @@ ENV CATALINA_OPTS="-Dorg.apache.tomcat.util.digester.PROPERTY_SOURCE=org.apache.
 
 RUN sed -i 's/<Server port="8005"/<Server port="-1"/' "$CATALINA_HOME/conf/server.xml"
 
+RUN sed -i 's/<Connector port="8080"/<Connector port="8080" scheme="https" secure="true" proxyPort="443" proxyName="fashion-ecom-web-project.onrender.com"/' "$CATALINA_HOME/conf/server.xml"
+
 RUN printf '%s\n' \
     'handlers = java.util.logging.ConsoleHandler' \
     '.handlers = java.util.logging.ConsoleHandler' \
