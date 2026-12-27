@@ -8,11 +8,32 @@ import java.util.Optional;
 import java.util.Set;
 
 public record MailConfig(String host, int port, String security, String from,
-                         String username, String password, String redirectTo) {
+                         String username, String password, String redirectTo,
+                         String transport, String apiKey) {
+    public MailConfig(String host, int port, String security, String from,
+                      String username, String password, String redirectTo) {
+        this(host, port, security, from, username, password, redirectTo, "smtp", "");
+    }
+
     public static Optional<MailConfig> fromEnvironment(Map<String,String> env) {
         String enabled = env.getOrDefault("MAIL_ENABLED", "false").trim().toLowerCase(Locale.ROOT);
         if ("false".equals(enabled)) return Optional.empty();
         if (!"true".equals(enabled)) throw new IllegalStateException("MAIL_ENABLED must be true or false");
+        String transport = env.getOrDefault("MAIL_TRANSPORT", "smtp").trim().toLowerCase(Locale.ROOT);
+        if (!Set.of("smtp", "brevo").contains(transport))
+            throw new IllegalStateException("MAIL_TRANSPORT must be smtp or brevo");
+        boolean production = "production".equals(env.getOrDefault("APP_ENV","development").trim());
+        String from = address(required(env,"MAIL_FROM"));
+        String redirect = env.getOrDefault("MAIL_REDIRECT_TO","").trim();
+        if (!redirect.isEmpty()) redirect = address(redirect);
+        if (production && !redirect.isEmpty())
+            throw new IllegalStateException("MAIL_REDIRECT_TO is for non-production testing only");
+        if ("brevo".equals(transport)) {
+            if (!production && redirect.isEmpty())
+                throw new IllegalStateException("Set MAIL_REDIRECT_TO for Brevo outside production");
+            return Optional.of(new MailConfig("",0,"",from,"","",redirect,
+                    transport,required(env,"MAIL_API_KEY")));
+        }
         String host = required(env, "MAIL_HOST");
         String security = env.getOrDefault("MAIL_SECURITY", "starttls").trim().toLowerCase(Locale.ROOT);
         if (!Set.of("starttls","ssl","none").contains(security))
@@ -25,7 +46,6 @@ public record MailConfig(String host, int port, String security, String from,
         }
         if (port<1 || port>65535) throw new IllegalStateException("Invalid MAIL_PORT");
         boolean local = Set.of("localhost","127.0.0.1","::1").contains(host.toLowerCase(Locale.ROOT));
-        boolean production = "production".equals(env.getOrDefault("APP_ENV","development").trim());
         String username = env.getOrDefault("MAIL_USERNAME","").trim();
         String password = env.getOrDefault("MAIL_PASSWORD","");
         if (username.isEmpty()!=password.isEmpty()) throw new IllegalStateException("Incomplete SMTP credentials");
@@ -33,13 +53,8 @@ public record MailConfig(String host, int port, String security, String from,
             throw new IllegalStateException("Plain SMTP is only allowed for unauthenticated local testing");
         if (!local && username.isEmpty()) throw new IllegalStateException("Remote SMTP requires credentials");
 
-        String from = address(required(env,"MAIL_FROM"));
-        String redirect = env.getOrDefault("MAIL_REDIRECT_TO","").trim();
-        if (!redirect.isEmpty()) redirect = address(redirect);
         if (!production && !local && redirect.isEmpty())
             throw new IllegalStateException("Set MAIL_REDIRECT_TO for remote SMTP outside production");
-        if (production && !redirect.isEmpty())
-            throw new IllegalStateException("MAIL_REDIRECT_TO is for non-production testing only");
         return Optional.of(new MailConfig(host,port,security,from,username,password,redirect));
     }
 

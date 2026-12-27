@@ -28,4 +28,29 @@ class MailConfigTest {
         env.put("MAIL_SECURITY","none");
         assertThrows(IllegalStateException.class,()->MailConfig.fromEnvironment(env));
     }
+    @Test void brevoRequiresKeyAndRedirectInDevelopment() {
+        var env = new HashMap<>(Map.of("MAIL_ENABLED","true","MAIL_TRANSPORT","brevo",
+                "MAIL_FROM","store@example.invalid","MAIL_API_KEY","fixture-api-key"));
+        assertThrows(IllegalStateException.class, () -> MailConfig.fromEnvironment(env));
+        env.put("MAIL_REDIRECT_TO","test@example.invalid");
+        var config = MailConfig.fromEnvironment(env).orElseThrow();
+        assertEquals("brevo",config.transport());
+        assertTrue(config.host().isEmpty());
+        assertFalse(config.toString().contains("fixture-api-key"));
+        env.remove("MAIL_API_KEY");
+        assertThrows(IllegalStateException.class, () -> MailConfig.fromEnvironment(env));
+    }
+
+    @Test void productionBrevoUsesActualRecipientWithoutRedirect() {
+        var env = new HashMap<>(Map.of("MAIL_ENABLED","true","MAIL_TRANSPORT","brevo",
+                "APP_ENV","production","MAIL_FROM","store@example.invalid","MAIL_API_KEY","fixture"));
+        assertTrue(MailConfig.fromEnvironment(env).orElseThrow().redirectTo().isEmpty());
+        env.put("MAIL_REDIRECT_TO","test@example.invalid");
+        assertThrows(IllegalStateException.class, () -> MailConfig.fromEnvironment(env));
+    }
+
+    @Test void unknownTransportIsRejected() {
+        assertThrows(IllegalStateException.class, () -> MailConfig.fromEnvironment(
+                Map.of("MAIL_ENABLED","true","MAIL_TRANSPORT","typo")));
+    }
 }

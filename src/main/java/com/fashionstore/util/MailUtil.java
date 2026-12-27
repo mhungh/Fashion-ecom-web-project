@@ -11,13 +11,20 @@ import java.nio.charset.StandardCharsets;
 import java.util.Date;
 import java.util.Properties;
 
-/** Murach-style SMTP helper; no database work or business rules. */
+/** Mail delivery helper; no database work or business rules. */
 public final class MailUtil {
     private final MailConfig config;
     private final Session session;
+    private final BrevoMailClient brevo;
 
     public MailUtil(MailConfig config) {
         this.config = config;
+        if ("brevo".equals(config.transport())) {
+            brevo = new BrevoMailClient(config);
+            session = null;
+            return;
+        }
+        brevo = null;
         Properties props = new Properties();
         props.setProperty("mail.smtp.host",config.host());
         props.setProperty("mail.smtp.port",String.valueOf(config.port()));
@@ -33,6 +40,10 @@ public final class MailUtil {
     }
 
     public void sendMail(String recipient, String subject, String body) throws MessagingException {
+        if (brevo != null) {
+            brevo.sendMail(recipient, subject, body);
+            return;
+        }
         String destination = config.redirectTo().isEmpty() ? recipient : config.redirectTo();
         InternetAddress to = new InternetAddress(destination,true);
         to.validate();
