@@ -1,0 +1,7 @@
+<%@ page pageEncoding="UTF-8" %>
+<%-- Thẻ head chung. Trang gọi đặt biến adminTitle trước khi include. --%>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title><c:out value="${adminTitle}"/> | Mộc quản trị</title>
+<link rel="stylesheet" href="<c:url value='/assets/css/catalog.css'/>">
+<link rel="stylesheet" href="<c:url value='/assets/css/account.css'/>">
+<script defer src="<c:url value='/assets/js/admin-nav.js'/>"></script>

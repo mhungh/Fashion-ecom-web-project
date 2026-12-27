@@ -11,6 +11,7 @@
 <div class="scroll-table"><table class="account-table"><thead><tr><th>Sản phẩm</th><th>Số lượng</th><th>Đơn giá</th></tr></thead><tbody><c:forEach items="${receipt.items()}" var="line"><tr><td><c:out value="${line.productName}"/><small class="commerce-muted"><c:out value="${line.sku}"/></small></td><td><c:out value="${line.quantity}"/></td><td><fmt:formatNumber value="${line.unitPrice}"/> ₫</td></tr></c:forEach></tbody></table></div>
 <dl class="commerce-totals"><dt>Tạm tính</dt><dd><fmt:formatNumber value="${receipt.order().subtotal}"/> ₫</dd><dt>Giảm giá</dt><dd><fmt:formatNumber value="${receipt.order().discount}"/> ₫</dd><dt>Phí vận chuyển</dt><dd><fmt:formatNumber value="${receipt.order().shippingFee}"/> ₫</dd><dt><strong>Tổng đơn</strong></dt><dd><strong><fmt:formatNumber value="${receipt.order().total}"/> ₫</strong></dd></dl>
 <c:if test="${not empty receipt.payment()}"><p>Phương thức: <c:out value="${receipt.payment().method()}"/> · Thanh toán: <strong><c:out value="${receipt.payment().status()}"/></strong></p>
-<p>Mã thanh toán: <c:out value="${receipt.payment().transactionReference()}"/></p><c:if test="${receipt.payment().status() eq 'PENDING'}"><p>Bạn thanh toán khi nhận hàng.</p></c:if></c:if>
+<p>Mã thanh toán: <c:out value="${receipt.payment().transactionReference()}"/></p><c:if test="${receipt.payment().status() eq 'PENDING'}"><c:choose><c:when test="${receipt.payment().method() eq 'COD'}"><p>Bạn thanh toán khi nhận hàng.</p></c:when>
+<c:otherwise><p>Đang chờ xác nhận từ VNPay Sandbox. Tải lại trang để kiểm tra trước khi đặt lại.</p></c:otherwise></c:choose></c:if></c:if>
 <a class="button-link" href="<c:url value='/store/catalog'/>">Tiếp tục mua sắm</a></section>
 </main></body></html>

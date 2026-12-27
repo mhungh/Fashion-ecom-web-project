@@ -14,6 +14,7 @@ import java.time.OffsetDateTime;
 import java.time.format.DateTimeParseException;
 @WebServlet("/api/admin/coupons")
 public final class AdminCouponServlet extends HttpServlet {
+    private static final java.time.ZoneId VN=java.time.ZoneId.of("Asia/Ho_Chi_Minh");
     private CouponService service;
     @Override public void init()throws ServletException{service=new CouponService(ServletSupport.transactionManager(getServletContext()));}
     @Override protected void doGet(HttpServletRequest r,HttpServletResponse w)throws IOException,ServletException{
@@ -28,22 +29,27 @@ public final class AdminCouponServlet extends HttpServlet {
                 time(r,"startsAt"),time(r,"endsAt"),limit(r),"true".equals(r.getParameter("active"))));
             ServletSupport.redirect(r,w,"/api/admin/coupons?saved=1");
         }catch(BusinessException e){render(r,w,e.status(),e.getMessage());}
-        catch(IllegalArgumentException|DateTimeParseException e){render(r,w,400,"Invalid coupon fields; check numbers and ISO-8601 time with offset");}
+        catch(IllegalArgumentException|DateTimeParseException e){render(r,w,400,"Thông tin mã giảm giá chưa hợp lệ. Kiểm tra lại số tiền và thời gian.");}
     }
     private void render(HttpServletRequest r,HttpServletResponse w,int status,String error)throws IOException,ServletException{
         w.setHeader("Cache-Control","no-store");w.setStatus(status);
         var entries=service.list();r.setAttribute("coupons",entries);
-        if(r.getParameter("edit")!=null){
-            long id=ServletSupport.positiveLong(r,"edit");
-            r.setAttribute("editing",entries.stream().filter(x->x.coupon().id()==id).findFirst().orElseThrow(()->new com.fashionstore.exception.NotFoundException("Coupon not found")).coupon());
-        }
-        // Failed edit should retain target id, never silently switch to insert.
-        if(status>=400&&r.getParameter("id")!=null&&!r.getParameter("id").isBlank()){
-            long id=ServletSupport.positiveLong(r,"id");
-            r.setAttribute("editing",entries.stream().filter(x->x.coupon().id()==id).findFirst().orElseThrow(()->new com.fashionstore.exception.NotFoundException("Coupon not found")).coupon());
+        // Lưu lỗi thì giữ lại coupon đang sửa theo id, còn mở trang thì lấy theo edit.
+        String key=status>=400&&r.getParameter("id")!=null&&!r.getParameter("id").isBlank()?"id":"edit";
+        if(r.getParameter(key)!=null){
+            try{
+                long id=ServletSupport.positiveLong(r,key);
+                var found=entries.stream().map(x->x.coupon()).filter(x->x.id()==id).findFirst();
+                if(found.isPresent())r.setAttribute("editing",found.get());
+                else if(error==null){w.setStatus(404);error="Không tìm thấy mã giảm giá";}
+            }catch(IllegalArgumentException e){
+                if(error==null){w.setStatus(400);error="ID mã giảm giá không hợp lệ";}
+            }
         }
         r.setAttribute("csrfToken",AuthServletSupport.getCsrfToken(r));r.setAttribute("error",error);
         if("1".equals(r.getParameter("saved")))r.setAttribute("notice","Đã lưu mã giảm giá");
+        r.setAttribute("vnZone",VN);r.setAttribute("dateFormat",java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm"));
+        r.setAttribute("inputFormat",java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss"));
         r.getRequestDispatcher("/WEB-INF/views/admin/commerce/coupons.jsp").forward(r,w);
     }
     private BigDecimal decimal(HttpServletRequest r,String field,boolean optional){
@@ -53,7 +59,8 @@ public final class AdminCouponServlet extends HttpServlet {
     }
     private OffsetDateTime time(HttpServletRequest r,String field){
         String v=r.getParameter(field);if(v==null)throw new IllegalArgumentException(field);
-        return OffsetDateTime.parse(v);
+        // Ô datetime-local không có múi giờ, cửa hàng dùng giờ Việt Nam. Client cũ vẫn gửi được ISO-8601.
+        return v.matches(".*(Z|[+-]\\d{2}:\\d{2})$")?OffsetDateTime.parse(v):java.time.LocalDateTime.parse(v).atZone(VN).toOffsetDateTime();
     }
     private Integer limit(HttpServletRequest r){String v=r.getParameter("usageLimit");return v==null||v.isBlank()?null:Integer.valueOf(v);}
 }

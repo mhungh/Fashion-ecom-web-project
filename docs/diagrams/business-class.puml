@@ -1,5 +1,5 @@
 @startuml
-title Fashion E-commerce — Task 1 (đề xuất quan hệ, chờ nhóm duyệt)
+title Fashion E-commerce — mô hình nghiệp vụ hiện thực (module Tân)
 hide empty members
 skinparam classAttributeIconSize 0
 abstract class User
@@ -10,16 +10,101 @@ class Category
 class Product
 class ProductVariant
 class ProductImage
-class Inventory
-class InventoryItem
+class Inventory {
+  -long id
+  -String name
+  -OffsetDateTime createdAt
+  -List<InventoryItem> items
+  +InventoryItem findItem(variantId)
+  +int available(variantId)
+  +void reserve(variantId, qty)
+  +void release(variantId, qty)
+  +void restock(variantId, qty)
+  +void deduct(variantId, qty)
+  +void adjust(requestId, variantId, delta)
+}
+class InventoryItem {
+  -long id
+  -long inventoryId
+  -long variantId
+  -String sku
+  -int onHand
+  -int reserved
+  -OffsetDateTime updatedAt
+  +int available()
+  +void reserve(qty)
+  +void release(qty)
+  +void restock(qty)
+  +void deduct(qty)
+  +void adjustOnHand(delta)
+}
 class Cart
 class CartItem
 class Coupon
-class Order
-class OrderItem
+class Order {
+  -long id
+  -String orderNumber
+  -long customerId
+  -Long paymentId
+  -OrderStatus status
+  -Amounts amounts
+  -DeliverySnapshot delivery
+  -OffsetDateTime createdAt
+  -OffsetDateTime updatedAt
+  -List<OrderItem> items
+  +BigDecimal calculate()
+  +void confirm()
+  +void startProcessing()
+  +void markShipped()
+  +void markDelivered()
+  +void cancel(reason)
+  +BigDecimal calculatePayableAmount(subtotal, discount, shippingFee)
+}
+class OrderItem {
+  -long id
+  -long orderId
+  -long variantId
+  -String sku
+  -String productName
+  -String color
+  -String size
+  -BigDecimal unitPrice
+  -int quantity
+  +BigDecimal lineTotal()
+}
+class "Order.Amounts" as OrderAmounts <<private record>> {
+  -BigDecimal subtotal
+  -BigDecimal discount
+  -BigDecimal shippingFee
+  -BigDecimal total
+}
+class "Order.DeliverySnapshot" as DeliverySnapshot <<private record>> {
+  -String recipientName
+  -String recipientPhone
+  -String shippingAddress
+}
 class Payment
-class Shipment
-class OrderStatusHistory
+class Shipment {
+  -long id
+  -long orderId
+  -String carrier
+  -String trackingNumber
+  -ShipmentStatus status
+  -OffsetDateTime shippedAt
+  -OffsetDateTime deliveredAt
+  -OffsetDateTime updatedAt
+  +void changeStatus(target)
+  +{static} boolean isAllowed(from, to)
+}
+class OrderStatusHistory {
+  -long id
+  -long orderId
+  -OrderStatus fromStatus
+  -OrderStatus toStatus
+  -Long changedByStaffId
+  -String reason
+  -OffsetDateTime changedAt
+}
 
 User <|-- Customer
 User <|-- Staff
@@ -34,6 +119,8 @@ ProductVariant "1" -- "1" InventoryItem
 Cart "1" *-- "0..*" CartItem
 ProductVariant "1" -- "0..*" CartItem
 Order "1" *-- "1..*" OrderItem
+Order *-- OrderAmounts
+Order *-- DeliverySnapshot
 ProductVariant "1" -- "0..*" OrderItem
 Order "0..*" -- "0..1" Coupon
 Order "1" -- "0..*" Payment
@@ -41,13 +128,30 @@ Order "1" -- "0..1" Shipment
 Order "1" *-- "1..*" OrderStatusHistory
 User "0..1" -- "0..*" OrderStatusHistory : changedBy
 note right of Inventory
-  Một đối tượng Inventory trung tâm.
+  Một kho trung tâm; model có thể điều phối trên
+  danh sách nhưng luồng checkout chỉ truy vấn SKU cần thiết.
 end note
 note right of Cart
   Customer đã đăng nhập.
 end note
 note right of OrderStatusHistory
-  Actor có thể null khi hệ thống
-  cập nhật tự động.
+  Actor và trạng thái nguồn có thể null khi checkout
+  tự tạo đơn. Mỗi thay đổi trạng thái đơn ghi một mốc.
+end note
+note right of Order
+  SQL orders vẫn giữ id, payment_id, subtotal, discount,
+  shipping_fee, total và các cột snapshot người nhận/địa chỉ.
+  Amounts và DeliverySnapshot chỉ gom dữ liệu trong model;
+  getter phẳng cho JSP/JSON được giữ nguyên.
+end note
+note right of OrderItem
+  SQL order_items vẫn giữ line_total và CHECK
+  (line_total = unit_price * quantity). Model tính
+  lineTotal() từ snapshot giá và số lượng, không tra catalog.
+end note
+note bottom of InventoryItem
+  SQL inventory_items vẫn giữ các khóa liên kết và
+  on_hand/reserved; các cập nhật thật dùng SQL có điều kiện
+  trong cùng transaction, không dựa vào bản sao trong model.
 end note
 @enduml

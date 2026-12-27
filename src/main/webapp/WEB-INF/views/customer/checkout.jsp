@@ -8,12 +8,16 @@
 <section class="account-card"><h1>Thông tin giao hàng</h1><p><a class="inline-link" href="<c:url value='/customer/cart'/>">Quay lại giỏ hàng</a></p>
 <c:choose><c:when test="${empty form.addresses()}"><p>Bạn cần thêm địa chỉ trước khi đặt hàng.</p><a class="button-link" href="<c:url value='/customer/address?new=1'/>">Thêm địa chỉ</a></c:when>
 <c:otherwise><form method="post" action="<c:url value='/customer/checkout'/>"><input type="hidden" name="csrfToken" value="<c:out value='${csrfToken}'/>"><input type="hidden" name="view" value="1">
-<input type="hidden" name="action" value="preview"><input type="hidden" name="method" value="COD">
+<input type="hidden" name="action" value="preview">
 <label>Người nhận<input name="recipientName" required maxlength="150" autocomplete="name" value="<c:out value='${form.name()}'/>"></label>
 <label>Số điện thoại<input name="recipientPhone" required type="tel" maxlength="30" autocomplete="tel" value="<c:out value='${form.phone()}'/>"></label>
 <label>Địa chỉ giao hàng<select name="addressId" required><c:forEach items="${form.addresses()}" var="address"><option value="<c:out value='${address.id}'/>"><c:out value="${address.street}"/>, <c:out value="${address.ward}"/>, <c:out value="${address.district}"/>, <c:out value="${address.city}"/></option></c:forEach></select></label>
 <a class="inline-link" href="<c:url value='/customer/address'/>">Quản lý địa chỉ</a>
 <label>Mã giảm giá (không bắt buộc)<input name="couponCode" maxlength="50" autocomplete="off"></label>
-<p><strong>COD</strong> — Thanh toán khi nhận hàng. Phí giao hàng MVP: 0 ₫.</p>
+<label>Phương thức thanh toán
+<select name="method" required>
+<option value="COD">COD · Thanh toán khi nhận hàng</option>
+<c:if test="${vnPayEnabled}"><option value="VNPAY">VNPay Sandbox · Thanh toán thử nghiệm</option></c:if>
+</select></label>
 <button type="submit">Kiểm tra đơn và tổng tiền</button></form></c:otherwise></c:choose></section>
 </main></body></html>

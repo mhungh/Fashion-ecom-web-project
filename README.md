@@ -1,6 +1,10 @@
-# Fashion E-commerce — Task 5
+# Fashion E-commerce
 
-Maven WAR, Java 17/Jakarta Servlet 6/JSP/JSTL, Tomcat 10.1, PostgreSQL (NeonDB), JDBC/HikariCP. Bản dự án tiếp nối Task 1 (business rules đề xuất) và tích hợp nền tảng hiện có của cả nhóm.
+[Phân chia module, try-with-resources, email và VNPay Sandbox](docs/phan-chia-module.md) · Chạy V009, V010, V011 sau V008 trước khi khởi động WAR.
+
+[Mô hình MVC](docs/mvc-kho-don-van-chuyen.md) · [Review phần dùng chung](docs/review-code-chung.md)
+
+Maven WAR, Java 17/Jakarta Servlet 6/JSP/JSTL, Tomcat 10.1, PostgreSQL (NeonDB), JDBC qua [Tomcat JNDI](docs/database-setup.md#tomcat-jndi). Bản dự án tiếp nối Task 1 (business rules đề xuất) và tích hợp nền tảng hiện có của cả nhóm.
 
 ## Trạng thái
 

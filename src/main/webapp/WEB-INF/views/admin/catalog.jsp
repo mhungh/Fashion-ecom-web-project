@@ -1,14 +1,13 @@
 <%@ page contentType="text/html;charset=UTF-8" pageEncoding="UTF-8" session="false" %>
 <%@ taglib prefix="c" uri="jakarta.tags.core" %>
-<!doctype html><html lang="vi"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Quản trị catalog</title>
-<link rel="stylesheet" href="<c:url value='/assets/css/catalog.css'/>">
+<c:set var="adminPage" value="catalog"/><c:set var="adminTitle" value="Sản phẩm"/>
+<!doctype html><html lang="vi"><head><%@ include file="/WEB-INF/views/fragments/admin-head.jspf" %>
 <link rel="stylesheet" href="<c:url value='/assets/css/catalog-admin.css'/>">
-<script defer src="<c:url value='/assets/js/catalog-admin.js'/>"></script></head>
-<body>
-<header class="site-header"><a class="brand" href="<c:url value='/api/admin/catalog/view'/>">FASHION STORE / ADMIN</a><nav><a href="<c:url value='/api/admin/home'/>">Khu vực Staff</a> · <a href="<c:url value='/store/catalog'/>">Cửa hàng</a> · <a href="<c:url value='/api/admin/inventory/view'/>">Tồn kho</a></nav></header>
+<script defer src="<c:url value='/assets/js/catalog-admin.js'/>"></script>
+<link rel="stylesheet" href="<c:url value='/assets/css/admin.css'/>"></head>
+<body class="admin-body"><%@ include file="/WEB-INF/views/fragments/admin-nav.jspf" %>
 <main id="admin-catalog" class="container admin" data-base="<c:url value='/api/admin/'/>" data-csrf="<c:out value='${csrfToken}'/>">
-<h1>Quản trị catalog</h1><p id="status" role="status" aria-live="polite"></p>
+<h1 id="admin-main" tabindex="-1">Sản phẩm và danh mục</h1><p id="status" role="status" aria-live="polite"></p>
 <div class="admin-grid">
 <section class="panel"><h2>Danh mục</h2><div id="category-list" class="record-list"></div>
 <form id="category-form"><input type="hidden" name="id"><label>Tên danh mục<input name="name" maxlength="150" required></label>
@@ -16,7 +15,7 @@
 <section class="panel"><h2>Sản phẩm</h2><div id="product-list" class="record-list"></div><div class="actions"><button type="button" id="prev" class="secondary">Trước</button><span id="page-number">1</span><button type="button" id="next" class="secondary">Sau</button></div>
 <form id="product-form"><input type="hidden" name="id"><label>Danh mục<select name="categoryId" required></select></label>
 <label>Tên sản phẩm<input name="name" maxlength="255" required></label><label>Mô tả<textarea name="description" rows="3" maxlength="10000"></textarea></label>
-<label class="check"><input type="checkbox" name="active">Đang bán (cần biến thể active)</label>
+<label class="check"><input type="checkbox" name="active">Đang bán (cần ít nhất một biến thể được bán)</label>
 <div class="actions"><button>Lưu sản phẩm</button><button type="reset" class="secondary">Tạo mới</button></div></form></section>
 </div>
 <section class="panel" id="product-editor" hidden><h2 id="selected-title"></h2>

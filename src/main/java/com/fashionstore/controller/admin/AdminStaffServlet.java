@@ -1,9 +1,10 @@
 package com.fashionstore.controller.admin;
 
+import com.fashionstore.controller.CatalogHttp;
 import com.fashionstore.controller.ServletSupport;
-import com.fashionstore.controller.auth.AuthServletSupport;
-import com.fashionstore.dto.SessionUser;
 import com.fashionstore.enums.StaffRole;
+import com.fashionstore.exception.ForbiddenException;
+import com.fashionstore.exception.ValidationException;
 import com.fashionstore.model.Staff;
 import com.fashionstore.service.StaffService;
 import jakarta.servlet.ServletException;
@@ -12,6 +13,7 @@ import jakarta.servlet.http.*;
 
 import java.io.IOException;
 import java.util.Map;
+import java.util.function.Supplier;
 
 @WebServlet("/api/admin/staff")
 public class AdminStaffServlet extends HttpServlet {
@@ -23,97 +25,54 @@ public class AdminStaffServlet extends HttpServlet {
         staffService = new StaffService(ServletSupport.transactionManager(getServletContext()));
     }
 
-    private SessionUser getAdmin(HttpServletRequest request) {
-        Object principal = request.getAttribute(SessionUser.SESSION_KEY);
-
-        if (principal instanceof SessionUser admin && admin.role() == StaffRole.ADMIN) {
-            return admin;
-        }
-
-        return null;
-    }
-
+    // AuthorizationFilter đã giới hạn đường dẫn này cho ADMIN, CsrfFilter đã kiểm tra mã CSRF của POST.
     @Override
     protected void doGet(HttpServletRequest request, HttpServletResponse response) throws IOException {
-        response.setHeader("Cache-Control", "no-store");
-        SessionUser admin = getAdmin(request);
-
-        if (admin == null) {
-            ServletSupport.text(response, 403, "Admin permission required");
-            return;
-        }
-
-        try {
-            if (request.getParameter("staffId") == null) {
-                int limit = request.getParameter("limit") == null ? 50 : Integer.parseInt(request.getParameter("limit"));
-                int offset = request.getParameter("offset") == null ? 0 : Integer.parseInt(request.getParameter("offset"));
-                var staffList = staffService.list(admin.userId(), limit, offset).stream()
-                        .map(staff -> Map.of("id", staff.getId(), "email", staff.getEmail(),
-                                "role", staff.getRole(), "active", staff.isActive())).toList();
-                AdminApiSupport.json(response, staffList);
-                return;
-            }
-            long staffId = ServletSupport.positiveLong(request, "staffId");
-            Staff staff = staffService.getStaff(admin.userId(), staffId);
-
-            String result = "ID: " + staff.getId()
-                    + "\nEmail: " + staff.getEmail()
-                    + "\nRole: " + staff.getRole()
-                    + "\nActive: " + staff.isActive();
-
-            ServletSupport.text(response, 200, result);
-        } catch (SecurityException e) {
-            ServletSupport.text(response, 403, "Admin permission required");
-        } catch (IllegalArgumentException e) {
-            ServletSupport.text(response, 400, e.getMessage());
-        }
+        long adminId = AdminApiSupport.actor(request).userId();
+        Object result = call(() -> {
+            if (request.getParameter("staffId") != null)
+                return row(staffService.getStaff(adminId, ServletSupport.positiveLong(request, "staffId")));
+            return staffService.list(adminId, CatalogHttp.integer(request, "limit", 50),
+                    CatalogHttp.integer(request, "offset", 0)).stream().map(this::row).toList();
+        });
+        AdminApiSupport.json(response, result);
     }
 
     @Override
     protected void doPost(HttpServletRequest request, HttpServletResponse response) throws IOException {
         request.setCharacterEncoding("UTF-8");
-        SessionUser admin = getAdmin(request);
-
-        if (admin == null) {
-            ServletSupport.text(response, 403, "Admin permission required");
-            return;
-        }
-
-        if (!AuthServletSupport.validCsrf(request)) {
-            ServletSupport.text(response, 403, "Invalid CSRF token");
-            return;
-        }
-
+        long adminId = AdminApiSupport.actor(request).userId();
         String action = request.getParameter("action");
-
-        try {
-            if ("create".equals(action)) {
-                String email = request.getParameter("email");
-                String password = request.getParameter("password");
-                StaffRole role = readRole(request);
-
-                long id = staffService.createStaff(admin.userId(), email, password, role);
-                ServletSupport.text(response, 201, "Staff created: " + id);
-                return;
-            }
-
+        long id = call(() -> {
+            if ("create".equals(action))
+                return staffService.createStaff(adminId, request.getParameter("email"),
+                        request.getParameter("password"), readRole(request));
             long staffId = ServletSupport.positiveLong(request, "staffId");
-
-            if ("updateRole".equals(action)) {
-                staffService.updateRole(admin.userId(), staffId, readRole(request));
-            } else if ("activate".equals(action)) {
-                staffService.setActive(admin.userId(), staffId, true);
-            } else if ("deactivate".equals(action)) {
-                staffService.setActive(admin.userId(), staffId, false);
-            } else {
-                throw new IllegalArgumentException("Invalid action");
+            switch (action == null ? "" : action) {
+                case "updateRole" -> staffService.updateRole(adminId, staffId, readRole(request));
+                case "activate" -> staffService.setActive(adminId, staffId, true);
+                case "deactivate" -> staffService.setActive(adminId, staffId, false);
+                default -> throw new ValidationException("Invalid action");
             }
+            return staffId;
+        });
+        if ("create".equals(action)) response.setStatus(HttpServletResponse.SC_CREATED);
+        AdminApiSupport.json(response, Map.of("id", id));
+    }
 
-            ServletSupport.text(response, 200, "Staff operation successful");
+    // Không trả passwordHash ra ngoài.
+    private Map<String, Object> row(Staff staff) {
+        return Map.of("id", staff.getId(), "email", staff.getEmail(), "role", staff.getRole(), "active", staff.isActive());
+    }
+
+    // StaffService báo lỗi bằng ngoại lệ chuẩn của Java. Đổi sang BusinessException để filter trả JSON kèm lý do.
+    private static <T> T call(Supplier<T> work) {
+        try {
+            return work.get();
         } catch (SecurityException e) {
-            ServletSupport.text(response, 403, "Admin permission required");
+            throw new ForbiddenException("Admin permission required");
         } catch (IllegalArgumentException e) {
-            ServletSupport.text(response, 400, e.getMessage());
+            throw new ValidationException(e.getMessage());
         }
     }
 

@@ -12,6 +12,8 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.sql.*;
 import java.util.*;
+import com.fashionstore.enums.PaymentMethod;
+import java.util.function.BiConsumer;
 
 public final class CheckoutService {
     private static final BigDecimal SHIPPING_FEE=BigDecimal.ZERO.setScale(2);
@@ -47,7 +49,20 @@ public final class CheckoutService {
         Cart cart=lockCart(c,customerId);
         return review(c,customerId,cart,request,false);
     });}
+    private record Placement(long id, Order order, String email) {}
+
     public long place(long customerId,CheckoutRequest request){
+        return place(customerId,request,(email,order) -> {});
+    }
+
+    public long place(long customerId,CheckoutRequest request,BiConsumer<String,Order> afterCommit){
+        Placement result = save(customerId,request);
+        // Khi gửi lại cùng requestKey, save chỉ trả ID cũ nên không gửi thư lần hai.
+        if(result.order()!=null) afterCommit.accept(result.email(),result.order());
+        return result.id();
+    }
+
+    private Placement save(long customerId,CheckoutRequest request){
         if(request==null||request.requestKey()==null||request.reviewHash()==null||!request.reviewHash().matches("[0-9a-f]{64}"))
             throw new ValidationException("Checkout review and request key are required");
         return tx.inTransaction(c->{
@@ -56,7 +71,7 @@ public final class CheckoutService {
             var completed=requests.find(c,customerId,request.requestKey());
             if(completed!=null){
                 if(!completed.reviewHash().equals(request.reviewHash()))throw new ConflictException("Checkout key was already used for a different review");
-                return completed.orderId();
+                return new Placement(completed.orderId(),null,null);
             }
             Review review=review(c,customerId,cart,request,true);
             if(!review.hash().equals(request.reviewHash()))throw new ConflictException("Cart, address, price or coupon changed; review again");
@@ -64,12 +79,12 @@ public final class CheckoutService {
             long orderId=orderService.createOrder(c,new OrderService.CreateRequest(customerId,review.addressId(),lines),
                 (connection,ignored)->new OrderService.ValidatedOrder(customerId,review.name(),review.phone(),review.shippingAddress(),
                     review.coupon().discount(),review.shippingFee(),review.lines()));
-            payments.createCod(c,orderId);
+            payments.create(c,orderId,request.method());
             coupons.link(c,orderId,review.coupon());
             items.clearCart(c,cart.getId());
             if(!carts.updateTimestamp(c,cart.getId()))throw new SQLException("Cart missing");
             requests.insert(c,customerId,request.requestKey(),orderId,review.hash());
-            return orderId;
+            return new Placement(orderId,orders.findById(c,orderId),customers.findById(c,customerId).getEmail());
         });
     }
     public Receipt receipt(long customer,long orderId){return tx.inTransaction(c->{
@@ -106,10 +121,14 @@ public final class CheckoutService {
         }
         CouponService.money(subtotal,true);
         CouponResult coupon=coupons.evaluate(c,req.couponCode(),subtotal,lock);
-        BigDecimal total=Order.calculate(subtotal,coupon.discount(),SHIPPING_FEE);
+        BigDecimal total=Order.calculatePayableAmount(subtotal,coupon.discount(),SHIPPING_FEE);
         CouponService.money(total,true);
         List<OrderService.CanonicalLine> snapshot=List.copyOf(lines);
-        String hash=hash(customer,cart.getId(),cart.getUpdatedAt(),req.addressId(),name,phone,address,snapshot,subtotal,coupon,SHIPPING_FEE,total);
+        if(req.method()==null) throw new ValidationException("Missing payment method");
+        if(req.method()==PaymentMethod.VNPAY && (total.signum()<=0 || total.precision()-total.scale()>10
+                || total.stripTrailingZeros().scale()>0))
+            throw new ValidationException("VNPay requires a positive whole VND amount within 10 digits");
+        String hash=hash(req.method(),customer,cart.getId(),cart.getUpdatedAt(),req.addressId(),name,phone,address,snapshot,subtotal,coupon,SHIPPING_FEE,total);
         return new Review(req.addressId(),name,phone,address,snapshot,subtotal,coupon,SHIPPING_FEE,total,hash);
     }
     // Length-delimited fields make a stable, unambiguous review fingerprint. This is a stale-review guard,

@@ -1,47 +1,47 @@
+// Gói admin tiếp nhận yêu cầu HTTP của nhân viên.
 package com.fashionstore.controller.admin;
 
-import com.fashionstore.dao.*;
+// Sử dụng các lớp nội bộ của cửa hàng, API Servlet của Tomcat.
 import com.fashionstore.dto.SessionUser;
 import com.fashionstore.enums.OrderStatus;
 import com.fashionstore.service.*;
+import com.fashionstore.controller.CatalogHttp;
 import com.fashionstore.controller.ServletSupport;
-import com.fashionstore.util.TransactionManager;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.annotation.WebServlet;
 import jakarta.servlet.http.*;
 import java.io.IOException;
 
+// Tomcat chuyển yêu cầu tại /api/admin/orders đến servlet này.
 @WebServlet("/api/admin/orders")
+// API quản trị đọc và chuyển trạng thái đơn hàng.
 public final class AdminOrderServlet extends HttpServlet {
+    // Giao các quy tắc nghiệp vụ cho OrderService.
     private OrderService service;
+    // Tomcat gọi một lần để chuẩn bị dịch vụ trước khi nhận yêu cầu.
     @Override public void init() throws ServletException {
-        TransactionManager tx = ServletSupport.transactionManager(getServletContext());
-        InventoryService inventory = new InventoryService(new InventoryItemDAO(), tx);
-        service = new OrderService(new OrderDAO(), new OrderItemDAO(), new OrderStatusHistoryDAO(),
-                new ShipmentDAO(), inventory, tx);
+        // Dùng chung bộ quản lý giao dịch đã đăng ký khi khởi động.
+        service = StaffServices.orders(ServletSupport.transactionManager(getServletContext()));
     }
+    // GET đọc dữ liệu để trả về cho người dùng.
     @Override protected void doGet(HttpServletRequest req, HttpServletResponse resp) throws IOException {
+        // Yêu cầu có nhân viên đã được filter xác minh.
         AdminApiSupport.actor(req);
-        String id = req.getParameter("id");
-        AdminApiSupport.json(resp, id == null ? service.list(parseLimit(req))
-                : service.get(parsePositive(id, "id")));
+        // Có id thì trả chi tiết đơn đó, không có thì trả các đơn gần đây theo limit.
+        Long id = CatalogHttp.optionalId(req, "id");
+        AdminApiSupport.json(resp, id == null ? service.list(CatalogHttp.integer(req, "limit", 50)) : service.get(id));
     }
+    // POST xử lý yêu cầu thay đổi dữ liệu sau các bước kiểm tra của filter.
     @Override protected void doPost(HttpServletRequest req, HttpServletResponse resp) throws IOException {
+        // Lấy nhân viên đã xác thực để ghi nhận người thao tác.
         SessionUser actor = AdminApiSupport.actor(req);
-        Transition body = AdminApiSupport.JSON.readValue(req.getInputStream(), Transition.class);
+        // Ánh xạ JSON thành yêu cầu chuyển trạng thái.
+        Transition body = AdminApiSupport.body(req, Transition.class);
+        // Truyền mã đơn và trạng thái đích cho service.
         AdminApiSupport.json(resp, service.transition(body.orderId(), body.target(),
+                // Người thao tác lấy từ phiên, lý do lấy từ nội dung yêu cầu.
                 actor.staffId(), body.reason()));
     }
-    private int parseLimit(HttpServletRequest req) {
-        String value = req.getParameter("limit");
-        return value == null ? 50 : (int) parsePositive(value, "limit");
-    }
-    private long parsePositive(String value, String name) {
-        try {
-            long parsed = Long.parseLong(value);
-            if (parsed <= 0) throw new IllegalArgumentException(name);
-            return parsed;
-        } catch (NumberFormatException e) { throw new IllegalArgumentException(name); }
-    }
+    // Cấu trúc JSON cần gửi để thay đổi một đơn.
     public record Transition(long orderId, OrderStatus target, String reason) {}
 }

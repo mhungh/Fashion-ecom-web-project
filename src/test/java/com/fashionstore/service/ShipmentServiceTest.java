@@ -1,32 +1,53 @@
+// Đặt bài kiểm thử cùng gói với dịch vụ cần kiểm tra.
 package com.fashionstore.service;
 
+// Sử dụng các lớp nội bộ của cửa hàng, JUnit để kiểm tra kết quả.
 import com.fashionstore.enums.ShipmentStatus;
+import com.fashionstore.model.Shipment;
+import java.time.OffsetDateTime;
 import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
+// Kiểm tra các cặp chuyển trạng thái mà không cần dữ liệu vận đơn thật.
 class ShipmentServiceTest {
+    // Giao lại phải tiếp tục hành trình thay vì xuất thêm một lần.
     @Test void failedShipmentCanRetryWithoutRedispatchTransition() {
-        assertTrue(ShipmentService.isAllowed(ShipmentStatus.FAILED, ShipmentStatus.IN_TRANSIT));
-        assertFalse(ShipmentService.isAllowed(ShipmentStatus.FAILED, ShipmentStatus.SHIPPED));
-        assertFalse(ShipmentService.isAllowed(ShipmentStatus.FAILED, ShipmentStatus.DELIVERED));
+        Shipment shipment = shipment(ShipmentStatus.FAILED);
+        shipment.changeStatus(ShipmentStatus.IN_TRANSIT);
+        assertEquals(ShipmentStatus.IN_TRANSIT, shipment.status());
+        assertThrows(IllegalStateException.class, () -> shipment.changeStatus(ShipmentStatus.SHIPPED));
+        assertThrows(IllegalStateException.class, () -> shipment(ShipmentStatus.FAILED)
+                .changeStatus(ShipmentStatus.DELIVERED));
     }
 
+    // Kiểm tra trạng thái kết thúc và yêu cầu lặp.
     @Test void terminalAndRepeatTransitionsAreRejected() {
+        // Duyệt tất cả trạng thái đích, kể cả chính nó.
         for (ShipmentStatus target : ShipmentStatus.values()) {
-            assertFalse(ShipmentService.isAllowed(ShipmentStatus.DELIVERED, target));
-            assertFalse(ShipmentService.isAllowed(ShipmentStatus.CANCELLED, target));
+            assertThrows(IllegalStateException.class, () -> shipment(ShipmentStatus.DELIVERED).changeStatus(target));
+            assertThrows(IllegalStateException.class, () -> shipment(ShipmentStatus.CANCELLED).changeStatus(target));
         }
-        assertFalse(ShipmentService.isAllowed(ShipmentStatus.SHIPPED, ShipmentStatus.SHIPPED));
-        assertFalse(ShipmentService.isAllowed(ShipmentStatus.IN_TRANSIT, ShipmentStatus.IN_TRANSIT));
+        assertThrows(IllegalStateException.class, () -> shipment(ShipmentStatus.SHIPPED)
+                .changeStatus(ShipmentStatus.SHIPPED));
+        assertThrows(IllegalStateException.class, () -> shipment(ShipmentStatus.IN_TRANSIT)
+                .changeStatus(ShipmentStatus.IN_TRANSIT));
     }
 
+    // Xác nhận hai đường đi hợp lệ tới DELIVERED.
     @Test void activeShipmentCanDeliver() {
-        assertTrue(ShipmentService.isAllowed(ShipmentStatus.SHIPPED, ShipmentStatus.DELIVERED));
-        assertTrue(ShipmentService.isAllowed(ShipmentStatus.IN_TRANSIT, ShipmentStatus.DELIVERED));
+        shipment(ShipmentStatus.SHIPPED).changeStatus(ShipmentStatus.DELIVERED);
+        shipment(ShipmentStatus.IN_TRANSIT).changeStatus(ShipmentStatus.DELIVERED);
     }
 
-    @Test void pendingShipmentCannotBeCancelledDirectly() {
-        assertFalse(ShipmentService.isAllowed(ShipmentStatus.PENDING, ShipmentStatus.CANCELLED),
-                "Staff must cancel the whole order so reserved stock is released atomically");
+    // Hủy riêng vận đơn có thể làm đơn vẫn giữ chỗ trong kho.
+    @Test void pendingShipmentCanBeCancelledByWholeOrderFlow() {
+        assertTrue(Shipment.isAllowed(ShipmentStatus.PENDING, ShipmentStatus.CANCELLED));
+        Shipment pending = shipment(ShipmentStatus.PENDING);
+        pending.changeStatus(ShipmentStatus.CANCELLED);
+        assertEquals(ShipmentStatus.CANCELLED, pending.status());
+    }
+
+    private static Shipment shipment(ShipmentStatus status) {
+        return new Shipment(1, 1, "Carrier", "TRACK-1", status, null, null, OffsetDateTime.now());
     }
 }

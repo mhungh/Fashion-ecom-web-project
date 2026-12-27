@@ -1,87 +1,109 @@
 <?xml version="1.0" encoding="UTF-8"?>
+<!-- Khai báo dự án Maven và lược đồ để IDE kiểm tra cấu trúc XML. -->
 <project xmlns="http://maven.apache.org/POM/4.0.0"
          xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
          xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <!-- Phiên bản mô hình POM mà Maven đọc. -->
     <modelVersion>4.0.0</modelVersion>
 
+    <!-- Nhóm dự án, tên sản phẩm và phiên bản tạo thành bộ định danh Maven. -->
     <groupId>com.fashionstore</groupId>
+    <!-- Tên dùng để nhận diện ứng dụng. -->
     <artifactId>fashion-ecommerce</artifactId>
+    <!-- SNAPSHOT biểu thị phiên bản đang phát triển. -->
     <version>1.0.0-SNAPSHOT</version>
+    <!-- Đóng gói thành WAR để triển khai lên Tomcat. -->
     <packaging>war</packaging>
 
     <properties>
+        <!-- Đọc mã nguồn dưới dạng UTF-8 để giữ đúng tiếng Việt. -->
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+        <!-- Biên dịch theo API và định dạng lớp của Java 17. -->
         <maven.compiler.release>17</maven.compiler.release>
+        <!-- Dùng chung phiên bản này ở phần khai báo JUnit. -->
         <junit.version>5.11.4</junit.version>
     </properties>
 
+    <!-- Các thư viện được Maven tải để biên dịch, chạy hoặc kiểm thử. -->
     <dependencies>
+        <!-- API Servlet cho controller, filter và listener. -->
         <dependency>
             <groupId>jakarta.servlet</groupId>
             <artifactId>jakarta.servlet-api</artifactId>
             <version>6.0.0</version>
+            <!-- Tomcat cung cấp thư viện này lúc chạy nên không đóng gói thêm vào WAR. -->
             <scope>provided</scope>
         </dependency>
+        <!-- Khai báo API thẻ JSTL dùng trong JSP. -->
         <dependency>
             <groupId>jakarta.servlet.jsp.jstl</groupId>
             <artifactId>jakarta.servlet.jsp.jstl-api</artifactId>
             <version>3.0.2</version>
         </dependency>
+        <!-- Bản triển khai JSTL của GlassFish thực thi các thẻ khi hiển thị trang. -->
         <dependency>
             <groupId>org.glassfish.web</groupId>
             <artifactId>jakarta.servlet.jsp.jstl</artifactId>
             <version>3.0.1</version>
+            <!-- Chỉ cần thư viện triển khai khi chạy. -->
             <scope>runtime</scope>
         </dependency>
+        <!-- Driver JDBC để ứng dụng trao đổi với PostgreSQL. -->
         <dependency>
             <groupId>org.postgresql</groupId>
             <artifactId>postgresql</artifactId>
             <version>42.7.5</version>
         </dependency>
-        <dependency>
-            <groupId>com.zaxxer</groupId>
-            <artifactId>HikariCP</artifactId>
-            <version>6.2.1</version>
-        </dependency>
+        <!-- Jackson đọc JSON thành đối tượng Java và ghi kết quả ra HTTP. -->
         <dependency>
             <groupId>com.fasterxml.jackson.core</groupId>
             <artifactId>jackson-databind</artifactId>
             <version>2.18.2</version>
         </dependency>
+        <!-- Bổ sung hỗ trợ các kiểu ngày giờ Java cho Jackson. -->
         <dependency>
             <groupId>com.fasterxml.jackson.datatype</groupId>
             <artifactId>jackson-datatype-jsr310</artifactId>
             <version>2.18.2</version>
         </dependency>
+        <!-- Jakarta Mail gửi thư đã xếp trong email_outbox. -->
         <dependency>
             <groupId>org.eclipse.angus</groupId>
             <artifactId>jakarta.mail</artifactId>
             <version>2.0.4</version>
         </dependency>
+        <!-- JUnit Jupiter cung cấp @Test và các hàm kiểm tra kết quả. -->
         <dependency>
             <groupId>org.junit.jupiter</groupId>
             <artifactId>junit-jupiter</artifactId>
+            <!-- Lấy phiên bản từ thuộc tính junit.version ở trên. -->
             <version>${junit.version}</version>
+            <!-- Chỉ đưa JUnit vào đường dẫn lớp khi kiểm thử. -->
             <scope>test</scope>
         </dependency>
     </dependencies>
 
     <build>
+        <!-- Tạo tệp fashion-ecommerce.war, tên này thường là đường dẫn gốc khi triển khai. -->
         <finalName>fashion-ecommerce</finalName>
         <plugins>
+            <!-- Plugin biên dịch mã Java. -->
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-compiler-plugin</artifactId>
                 <version>3.13.0</version>
                 <configuration>
+                    <!-- Lấy mức Java đã khai báo ở thuộc tính maven.compiler.release. -->
                     <release>${maven.compiler.release}</release>
                 </configuration>
             </plugin>
+            <!-- Surefire chạy các bài kiểm thử như OrderServiceTest ở giai đoạn test. -->
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-surefire-plugin</artifactId>
                 <version>3.5.2</version>
             </plugin>
+            <!-- Failsafe chạy kiểm thử tích hợp theo vòng đời Maven. -->
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-failsafe-plugin</artifactId>
@@ -89,17 +111,21 @@
                 <executions>
                     <execution>
                         <goals>
+                            <!-- Thực thi các lớp như DatabaseFoundationIT khi đủ cấu hình thử nghiệm. -->
                             <goal>integration-test</goal>
+                            <!-- Kiểm tra kết quả và báo build thất bại nếu có lỗi kiểm thử tích hợp. -->
                             <goal>verify</goal>
                         </goals>
                     </execution>
                 </executions>
             </plugin>
+            <!-- Plugin tập hợp class, thư viện và tài nguyên web thành WAR. -->
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-war-plugin</artifactId>
                 <version>3.4.0</version>
                 <configuration>
+                    <!-- Cho phép đóng gói cả khi thiếu web.xml. Dự án hiện dùng tệp này để đăng ký filter. -->
                     <failOnMissingWebXml>false</failOnMissingWebXml>
                 </configuration>
             </plugin>

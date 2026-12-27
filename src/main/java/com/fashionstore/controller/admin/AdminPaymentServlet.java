@@ -35,6 +35,7 @@ public final class AdminPaymentServlet extends HttpServlet {
     private void render(HttpServletRequest r,HttpServletResponse w,int status,String error)throws IOException,ServletException{
         w.setStatus(status);w.setHeader("Cache-Control","no-store");
         r.setAttribute("error",error);r.setAttribute("csrfToken",AuthServletSupport.getCsrfToken(r));
+        r.setAttribute("vnZone",java.time.ZoneId.of("Asia/Ho_Chi_Minh"));r.setAttribute("dateFormat",java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm"));
         r.getRequestDispatcher("/WEB-INF/views/admin/commerce/payment.jsp").forward(r,w);
     }
 }

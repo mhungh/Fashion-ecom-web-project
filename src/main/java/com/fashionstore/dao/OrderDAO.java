@@ -1,5 +1,7 @@
+// Gói dao truy cập dữ liệu qua JDBC.
 package com.fashionstore.dao;
 
+// Sử dụng các lớp nội bộ của cửa hàng, JDBC để làm việc với PostgreSQL, kiểu thời gian có độ lệch múi giờ.
 import com.fashionstore.enums.OrderStatus;
 import com.fashionstore.model.Order;
 import java.sql.*;
@@ -7,71 +9,117 @@ import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.List;
 
+// Đọc và ghi bảng orders. Chi tiết từng SKU do OrderItemDAO quản lý.
 public final class OrderDAO {
+    // Chọn các cột định danh, liên kết thanh toán và trạng thái.
     private static final String COLUMNS = "id, order_number, customer_id, payment_id, status, " +
+            // Đọc các khoản tiền cùng thông tin liên hệ người nhận.
             "subtotal, discount, shipping_fee, total, recipient_name, recipient_phone, " +
+            // Kèm địa chỉ lúc mua và hai mốc thời gian.
             "shipping_address, created_at, updated_at";
 
+    // Tạo đơn rồi trả khóa để ghi các dòng hàng.
     public long insert(Connection c, Order order) throws SQLException {
+        // Liệt kê cột đích theo đúng thứ tự gắn tham số bên dưới.
         String sql = "INSERT INTO orders(order_number,customer_id,payment_id,status,subtotal,discount," +
                 "shipping_fee,total,recipient_name,recipient_phone,shipping_address) " +
+                // PostgreSQL trả lại ID mới ngay trong câu lệnh có 11 tham số.
                 "VALUES(?,?,?,?,?,?,?,?,?,?,?) RETURNING id";
+        // Chuẩn bị câu SQL. Khi ra khỏi khối, Java tự đóng PreparedStatement.
         try (PreparedStatement ps = c.prepareStatement(sql)) {
+            // Gắn mã đơn hiển thị và ID khách sở hữu đơn.
             ps.setString(1, order.orderNumber()); ps.setLong(2, order.customerId());
+            // Chưa tạo khoản thu thì ghi SQL NULL kiểu BIGINT, tránh nhầm với ID 0.
             if (order.paymentId() == null) ps.setNull(3, Types.BIGINT); else ps.setLong(3, order.paymentId());
+            // Lưu tên hằng enum và tổng tiền hàng trước giảm.
             ps.setString(4, order.status().name()); ps.setBigDecimal(5, order.subtotal());
+            // Lưu tiền giảm và phí vận chuyển bằng BigDecimal.
             ps.setBigDecimal(6, order.discount()); ps.setBigDecimal(7, order.shippingFee());
+            // Ghi số phải trả và tên người nhận lúc đặt.
             ps.setBigDecimal(8, order.total()); ps.setString(9, order.recipientName());
+            // Giữ bản sao điện thoại và địa chỉ dù khách thay đổi hồ sơ sau này.
             ps.setString(10, order.recipientPhone()); ps.setString(11, order.shippingAddress());
+            // Đọc cột đầu tiên của dòng RETURNING để lấy ID mới.
             try (ResultSet rs = ps.executeQuery()) { rs.next(); return rs.getLong(1); }
         }
     }
 
+    // Đọc đơn để hiển thị chi tiết.
     public Order findById(Connection c, long id) throws SQLException {
+        // false bỏ qua khóa ghi.
         return find(c, id, false);
     }
 
+    // Dùng khi sắp hủy, đổi trạng thái hoặc tạo vận đơn.
     public Order findByIdForUpdate(Connection c, long id) throws SQLException {
+        // true kích hoạt khóa dòng đơn.
         return find(c, id, true);
     }
 
+    // Hai hàm trên chia sẻ cùng một cách đọc và ánh xạ.
     private Order find(Connection c, long id, boolean lock) throws SQLException {
+        // FOR UPDATE khiến giao dịch khác muốn sửa cùng dòng phải đợi.
         String sql = "SELECT " + COLUMNS + " FROM orders WHERE id=?" + (lock ? " FOR UPDATE" : "");
         // PostgreSQL row lock serializes cancellation, shipment creation and dispatch.
+        // Chuẩn bị câu SQL. Khi ra khỏi khối, Java tự đóng PreparedStatement.
         try (PreparedStatement ps = c.prepareStatement(sql)) {
+            // Gắn ID đơn vào điều kiện WHERE.
             ps.setLong(1, id);
+            // Nếu có dòng đầu tiên thì đổi thành đối tượng Java, nếu không thì trả null.
             try (ResultSet rs = ps.executeQuery()) { return rs.next() ? map(rs) : null; }
         }
     }
 
+    // Lấy danh sách đơn gần nhất theo giới hạn đã kiểm tra.
     public List<Order> findRecent(Connection c, int limit) throws SQLException {
+        // Chuẩn bị câu SQL. Khi ra khỏi khối, Java tự đóng PreparedStatement.
         try (PreparedStatement ps = c.prepareStatement(
+                // Đơn mới nhất ở đầu. Nếu cùng thời điểm thì ưu tiên ID lớn hơn.
                 "SELECT " + COLUMNS + " FROM orders ORDER BY created_at DESC, id DESC LIMIT ?")) {
+            // Gắn số bản ghi tối đa vào LIMIT.
             ps.setInt(1, limit);
+            // Chạy truy vấn và tự đóng tập kết quả sau khi đọc.
             try (ResultSet rs = ps.executeQuery()) {
+                // Tạo danh sách rỗng để gom kết quả theo thứ tự SQL.
                 List<Order> result = new ArrayList<>();
+                // Duyệt từng dòng và chuyển thành đối tượng bằng hàm map.
                 while (rs.next()) result.add(map(rs));
+                // Trả danh sách, có thể rỗng nếu truy vấn không tìm thấy dòng nào.
                 return result;
             }
         }
     }
 
+    // Đổi trạng thái khi bản ghi còn đúng trạng thái nguồn.
     public boolean transition(Connection c, long id, OrderStatus from, OrderStatus to) throws SQLException {
+        // Chuẩn bị câu SQL. Khi ra khỏi khối, Java tự đóng PreparedStatement.
         try (PreparedStatement ps = c.prepareStatement(
+                // Cập nhật trạng thái và giờ sửa trong một câu SQL có điều kiện.
                 "UPDATE orders SET status=?, updated_at=now() WHERE id=? AND status=?")) {
+            // Gắn trạng thái mới, ID đơn và trạng thái cũ theo thứ tự dấu ?.
             ps.setString(1, to.name()); ps.setLong(2, id); ps.setString(3, from.name());
+            // Nếu có yêu cầu khác đã đổi trạng thái thì không có dòng khớp.
             return ps.executeUpdate() == 1;
         }
     }
 
+    // Chuyển kết quả SQL thành đối tượng Order.
     private Order map(ResultSet rs) throws SQLException {
+        // getLong trả 0 cả khi cột là SQL NULL.
         long payment = rs.getLong("payment_id");
+        // Kiểm tra wasNull ngay sau getLong để phân biệt chưa gắn thanh toán.
         Long paymentId = rs.wasNull() ? null : payment;
+        // Đọc ID, mã hiển thị và khách sở hữu.
         return new Order(rs.getLong("id"), rs.getString("order_number"), rs.getLong("customer_id"),
+                // Đổi chuỗi trạng thái thành enum và đọc tiền hàng.
                 paymentId, OrderStatus.valueOf(rs.getString("status")), rs.getBigDecimal("subtotal"),
+                // Dùng BigDecimal để giữ chính xác các khoản tiền.
                 rs.getBigDecimal("discount"), rs.getBigDecimal("shipping_fee"), rs.getBigDecimal("total"),
+                // Khôi phục tên và số điện thoại lúc mua.
                 rs.getString("recipient_name"), rs.getString("recipient_phone"),
+                // Nạp địa chỉ và thời điểm tạo.
                 rs.getString("shipping_address"), rs.getObject("created_at", OffsetDateTime.class),
+                // Kết thúc bằng thời điểm sửa gần nhất.
                 rs.getObject("updated_at", OffsetDateTime.class));
     }
 }

@@ -1,3 +1,4 @@
+<%@ page pageEncoding="UTF-8" %>
 <nav class="account-menu" aria-label="Quản lý tài khoản">
   <c:if test="${isCustomer}">
     <a href="<c:url value='/customer/profile'/>">Hồ sơ</a>

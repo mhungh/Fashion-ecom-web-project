@@ -4,7 +4,7 @@
 
 Maven đóng gói WAR Java 17 cho Tomcat 10.1/Jakarta Servlet 6. Các servlet dùng annotation mapping, filters/listener đăng ký trong web.xml; một số backend auth/customer/cart/admin/order/inventory/shipment đã tồn tại. Catalog và cart access đã triển khai từ Task 3; checkout/payment/coupon và giao diện hoàn chỉnh vẫn chưa có.
 
-Luồng phụ thuộc: Servlet/Filter → Service → TransactionManager → DAO → PostgreSQL. AppContextListener tạo một HikariDataSource và một TransactionManager dùng chung toàn ứng dụng (không phải Connection dùng chung). Mỗi nghiệp vụ gọi inTransaction để lấy/đóng Connection riêng; DAO chỉ đóng ResultSet/Statement của mình. Mọi cấu hình database lấy từ env, không nhúng secret. Chạy migration ngoài ứng dụng, không DDL khi startup.
+Luồng phụ thuộc: Servlet/Filter → Service → TransactionManager → DAO → PostgreSQL. Tomcat quản lý DataSource jdbc/fashionstore. AppContextListener dùng ConnectionPool.getInstance() để khởi tạo TransactionManager. Mỗi giao dịch dùng kết nối riêng. Mỗi nghiệp vụ gọi inTransaction để lấy/đóng Connection riêng; DAO chỉ đóng ResultSet/Statement của mình. Mọi cấu hình database lấy từ env, không nhúng secret. Chạy migration ngoài ứng dụng, không DDL khi startup.
 
 ## Hợp đồng transaction và các rule nghiệp vụ cần hoàn thiện
 

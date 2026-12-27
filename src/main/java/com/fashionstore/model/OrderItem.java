@@ -1,77 +1,75 @@
+// Gói model biểu diễn dữ liệu nghiệp vụ.
 package com.fashionstore.model;
 
+// Sử dụng BigDecimal để tính tiền.
 import java.math.BigDecimal;
+import java.util.Objects;
 
-public class OrderItem {
-    private long id;
-    private long orderId;
-    private long variantId;
-    private String sku;
-    private String productName;
-    private String color;
-    private String size;
-    private BigDecimal unitPrice;
-    private int quantity;
-    private BigDecimal lineTotal;
+// Snapshot bất biến của một dòng hàng đã mua.
+public final class OrderItem {
+    // Mọi giao dịch khóa dòng kho theo cùng thứ tự SKU rồi ID để giảm nguy cơ khóa chéo.
+    public static final java.util.Comparator<OrderItem> STOCK_LOCK_ORDER =
+            java.util.Comparator.comparing(OrderItem::sku).thenComparingLong(OrderItem::variantId);
 
-    public OrderItem() {}
+    private final long id;
+    private final long orderId;
+    private final long variantId;
+    private final String sku;
+    private final String productName;
+    private final String color;
+    private final String size;
+    private final BigDecimal unitPrice;
+    private final int quantity;
 
     public OrderItem(long id, long orderId, long variantId, String sku,
                         String productName, String color, String size,
-                        BigDecimal unitPrice, int quantity, BigDecimal lineTotal) {
+                        BigDecimal unitPrice, int quantity) {
+        if (quantity <= 0) throw new IllegalArgumentException("quantity must be positive");
         this.id = id;
         this.orderId = orderId;
         this.variantId = variantId;
-        this.sku = sku;
-        this.productName = productName;
+        this.sku = Objects.requireNonNull(sku, "sku");
+        this.productName = Objects.requireNonNull(productName, "productName");
         this.color = color;
         this.size = size;
-        this.unitPrice = unitPrice;
+        this.unitPrice = Objects.requireNonNull(unitPrice, "unitPrice");
+        if (unitPrice.signum() < 0) throw new IllegalArgumentException("unitPrice must not be negative");
         this.quantity = quantity;
-        this.lineTotal = lineTotal;
     }
 
-    public long getId() { return id; }
-    public void setId(long id) { this.id = id; }
-    public long id() { return getId(); }
+    public long getId() { return id; }  // Đọc khóa chính của dòng hàng tại thời điểm đặt.
+    public long id() { return getId(); }  // Cách gọi ngắn của getId().
 
-    public long getOrderId() { return orderId; }
-    public void setOrderId(long orderId) { this.orderId = orderId; }
-    public long orderId() { return getOrderId(); }
+    public long getOrderId() { return orderId; }  // Đọc ID đơn hàng liên quan.
+    public long orderId() { return getOrderId(); }  // Cách gọi ngắn của getOrderId().
 
-    public long getVariantId() { return variantId; }
-    public void setVariantId(long variantId) { this.variantId = variantId; }
-    public long variantId() { return getVariantId(); }
+    public long getVariantId() { return variantId; }  // Đọc ID biến thể tương ứng màu và cỡ.
+    public long variantId() { return getVariantId(); }  // Cách gọi ngắn của getVariantId().
 
-    public String getSku() { return sku; }
-    public void setSku(String sku) { this.sku = sku; }
-    public String sku() { return getSku(); }
+    public String getSku() { return sku; }  // Đọc mã SKU của biến thể.
+    public String sku() { return getSku(); }  // Cách gọi ngắn của getSku().
 
-    public String getProductName() { return productName; }
-    public void setProductName(String productName) { this.productName = productName; }
-    public String productName() { return getProductName(); }
+    public String getProductName() { return productName; }  // Đọc tên sản phẩm lúc đặt.
+    public String productName() { return getProductName(); }  // Cách gọi ngắn của getProductName().
 
-    public String getColor() { return color; }
-    public void setColor(String color) { this.color = color; }
-    public String color() { return getColor(); }
+    public String getColor() { return color; }  // Đọc màu đã chọn.
+    public String color() { return getColor(); }  // Cách gọi ngắn của getColor().
 
-    public String getSize() { return size; }
-    public void setSize(String size) { this.size = size; }
-    public String size() { return getSize(); }
+    public String getSize() { return size; }  // Đọc cỡ đã chọn.
+    public String size() { return getSize(); }  // Cách gọi ngắn của getSize().
 
-    public BigDecimal getUnitPrice() { return unitPrice; }
-    public void setUnitPrice(BigDecimal unitPrice) { this.unitPrice = unitPrice; }
-    public BigDecimal unitPrice() { return getUnitPrice(); }
+    public BigDecimal getUnitPrice() { return unitPrice; }  // Đọc đơn giá lúc mua.
+    public BigDecimal unitPrice() { return getUnitPrice(); }  // Cách gọi ngắn của getUnitPrice().
 
-    public int getQuantity() { return quantity; }
-    public void setQuantity(int quantity) { this.quantity = quantity; }
-    public int quantity() { return getQuantity(); }
+    public int getQuantity() { return quantity; }  // Đọc số lượng đặt mua.
+    public int quantity() { return getQuantity(); }  // Cách gọi ngắn của getQuantity().
 
-    public BigDecimal getLineTotal() { return lineTotal; }
-    public void setLineTotal(BigDecimal lineTotal) { this.lineTotal = lineTotal; }
-    public BigDecimal lineTotal() { return getLineTotal(); }
+    public BigDecimal getLineTotal() { return lineTotal(); }  // Giữ tên thuộc tính bean cho JSP và JSON.
+    public BigDecimal lineTotal() { return calculateLineTotal(unitPrice, quantity); }
 
     public static BigDecimal calculateLineTotal(BigDecimal price, int quantity) {
+        if (price == null || price.signum() < 0 || quantity <= 0)
+            throw new IllegalArgumentException("price must be non-negative and quantity must be positive");
         return price.multiply(BigDecimal.valueOf(quantity));
     }
 }

@@ -24,7 +24,8 @@ public final class AdminBootstrap {
             System.err.println("Passwords do not match.");System.exit(2);return;
         }
         int exit=0;
-        try(var dataSource=DataSourceProvider.create(AppConfig.fromEnvironment(System.getenv()))){
+        try {
+            var dataSource=DataSourceProvider.create(AppConfig.fromEnvironment(System.getenv()));
             long id=new StaffService(new TransactionManager(dataSource)).bootstrapFirstAdmin(email,new String(password));
             System.out.println("ADMIN created, ID="+id+". Sign in normally.");
         }catch(IllegalArgumentException|IllegalStateException e){

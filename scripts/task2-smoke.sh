@@ -15,6 +15,7 @@ compile() {
 compile -d "$output" \
   src/main/java/com/fashionstore/config/AppConfig.java \
   src/main/java/com/fashionstore/exception/DataAccessException.java \
+  src/main/java/com/fashionstore/util/ConnectionPool.java \
   src/main/java/com/fashionstore/util/TransactionManager.java \
   src/main/java/com/fashionstore/util/PasswordUtil.java \
   src/test/java/com/fashionstore/smoke/Task2Smoke.java

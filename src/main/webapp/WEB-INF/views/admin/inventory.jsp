@@ -1,12 +1,21 @@
-<%@ page contentType="text/html; charset=UTF-8" pageEncoding="UTF-8" session="false" %>
+<%@ page contentType="text/html;charset=UTF-8" pageEncoding="UTF-8" session="false" %>
 <%@ taglib prefix="c" uri="jakarta.tags.core" %>
-<!doctype html><html lang="vi"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Tồn kho</title>
-<link rel="stylesheet" href="<c:url value='/assets/css/catalog.css'/>"><link rel="stylesheet" href="<c:url value='/assets/css/catalog-admin.css'/>"><script defer src="<c:url value='/assets/js/inventory.js'/>"></script></head>
-<body><header class="site-header"><a class="brand" href="<c:url value='/api/admin/home'/>">FASHION STORE / STAFF</a><c:if test="${staffRole eq 'ADMIN'}"><a href="<c:url value='/api/admin/catalog/view'/>">Quản trị catalog</a></c:if></header>
-<main class="container admin" id="inventory" data-url="<c:url value='/api/admin/inventory'/>" data-csrf="<c:out value='${csrfToken}'/>">
-<h1>Tồn kho trung tâm</h1><p>Vai trò: <c:out value="${requestScope.staffRole}"/></p><p id="stock-status" role="status"></p>
+<c:set var="adminPage" value="inventory"/><c:set var="adminTitle" value="Tồn kho"/>
+<!doctype html><html lang="vi"><head><%@ include file="/WEB-INF/views/fragments/admin-head.jspf" %>
+<link rel="stylesheet" href="<c:url value='/assets/css/order-flow.css'/>">
+<script defer src="<c:url value='/assets/js/inventory.js'/>"></script>
+<link rel="stylesheet" href="<c:url value='/assets/css/admin.css'/>"></head>
+<body class="admin-body"><%@ include file="/WEB-INF/views/fragments/admin-nav.jspf" %>
+<%-- inventory.js đọc địa chỉ API và mã CSRF từ hai thuộc tính data của vùng này. --%>
+<main class="container" id="admin-main"><div id="inventory" data-url="<c:url value='/api/admin/inventory'/>" data-csrf="<c:out value='${csrfToken}'/>" data-low="${lowStock}">
+<h1>Tồn kho</h1><p class="lead">Nhập chênh lệch: <b>5</b> là nhập thêm 5, <b>-2</b> là giảm 2. Số đang giữ là hàng khách đã đặt nhưng chưa xuất.</p>
+<p id="stock-status" class="message" role="status" hidden></p>
 <c:choose><c:when test="${empty stock}"><div class="empty">Chưa có SKU trong kho.</div></c:when><c:otherwise>
-<div class="table-wrap"><table class="inventory-table"><thead><tr><th>SKU</th><th>Trong kho</th><th>Đã giữ</th><th>Khả dụng</th><th>Điều chỉnh (+/-)</th></tr></thead>
-<tbody><c:forEach var="item" items="${stock}"><tr><th><c:out value="${item.sku}"/></th><td data-field="onHand">${item.onHand}</td><td data-field="reserved">${item.reserved}</td><td data-field="available">${item.available}</td>
-<td><form class="stock-form" data-variant="${item.variantId}"><label>Chênh lệch<input type="number" name="delta" min="-2147483648" max="2147483647" required step="1"></label><button type="submit">Lưu</button></form></td></tr></c:forEach></tbody></table></div>
-</c:otherwise></c:choose></main></body></html>
+<section class="order-panel"><div class="toolbar"><label>Tìm SKU hoặc tên hàng<input id="stock-search" type="search" placeholder="Ví dụ: sơ mi, SM-BE"></label><label class="check-label"><input id="stock-low" type="checkbox"> Chỉ hiện hàng sắp hết (còn từ ${lowStock} trở xuống)</label></div>
+<p class="order-subtle" id="stock-count" aria-live="polite"></p>
+<div class="scroll-table"><table class="account-table stack-table stock-table"><thead><tr><th>Mặt hàng</th><th class="num">Trong kho</th><th class="num">Đang giữ</th><th class="num">Còn bán được</th><th>Điều chỉnh</th></tr></thead>
+<%-- Mỗi SKU một hàng. data-field giúp JavaScript tìm đúng ô để cập nhật. --%>
+<tbody id="stock-rows"><c:forEach var="item" items="${stock}"><tr><td data-label="Mặt hàng"><strong><c:out value="${item.sku}"/></strong><small class="order-block"><c:out value="${labels[item.variantId]}"/></small></td><td class="num" data-label="Trong kho" data-field="onHand">${item.onHand}</td><td class="num" data-label="Đang giữ" data-field="reserved">${item.reserved}</td><td class="num" data-label="Còn bán được"><span data-field="available">${item.available}</span></td>
+<td data-label="Điều chỉnh"><form class="stock-form" data-variant="${item.variantId}"><input type="number" name="delta" aria-label="Chênh lệch của <c:out value='${item.sku}'/>" placeholder="+/-" min="-2147483648" max="2147483647" required step="1"><button type="submit">Lưu</button></form></td></tr></c:forEach></tbody></table></div>
+<p id="stock-empty" class="empty" hidden>Không có mặt hàng phù hợp.</p></section>
+</c:otherwise></c:choose></div></main></body></html>

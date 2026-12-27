@@ -1,110 +1,138 @@
+// Gói model biểu diễn dữ liệu nghiệp vụ.
 package com.fashionstore.model;
 
+// Sử dụng các lớp nội bộ của cửa hàng, BigDecimal để tính tiền, kiểu thời gian có độ lệch múi giờ.
 import com.fashionstore.enums.OrderStatus;
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
+import java.util.List;
+import java.util.Objects;
 
+// Biểu diễn đơn hàng, các snapshot lúc mua và các bước chuyển trạng thái hợp lệ.
 public class Order {
-    private long id;
-    private String orderNumber;
-    private long customerId;
-    private Long paymentId;
+    private final long id;
+    private final String orderNumber;
+    private final long customerId;
+    private final Long paymentId;
     private OrderStatus status;
-    private BigDecimal subtotal;
-    private BigDecimal discount;
-    private BigDecimal shippingFee;
-    private BigDecimal total;
-    private String recipientName;
-    private String recipientPhone;
-    private String shippingAddress;
-    private OffsetDateTime createdAt;
-    private OffsetDateTime updatedAt;
-    private java.util.List<OrderItem> items = java.util.List.of();
+    private final Amounts amounts;
+    private final DeliverySnapshot delivery;
+    private final OffsetDateTime createdAt;
+    private final OffsetDateTime updatedAt;
+    private List<OrderItem> items = List.of();
 
-    public Order() {}
-
+    // Nhận các giá trị của đơn hàng theo thứ tự tham số bên dưới.
     public Order(long id, String orderNumber, long customerId, Long paymentId,
                     OrderStatus status, BigDecimal subtotal, BigDecimal discount,
                     BigDecimal shippingFee, BigDecimal total,
                     String recipientName, String recipientPhone, String shippingAddress,
                     OffsetDateTime createdAt, OffsetDateTime updatedAt) {
         this.id = id;
-        this.orderNumber = orderNumber;
+        this.orderNumber = Objects.requireNonNull(orderNumber, "orderNumber");
         this.customerId = customerId;
         this.paymentId = paymentId;
-        this.status = status;
-        this.subtotal = subtotal;
-        this.discount = discount;
-        this.shippingFee = shippingFee;
-        this.total = total;
-        this.recipientName = recipientName;
-        this.recipientPhone = recipientPhone;
-        this.shippingAddress = shippingAddress;
+        this.status = Objects.requireNonNull(status, "status");
+        this.amounts = new Amounts(subtotal, discount, shippingFee, total);
+        this.delivery = new DeliverySnapshot(recipientName, recipientPhone, shippingAddress);
         this.createdAt = createdAt;
         this.updatedAt = updatedAt;
     }
 
-    public long getId() { return id; }
-    public void setId(long id) { this.id = id; }
-    public long id() { return getId(); }
+    public long getId() { return id; }  // Đọc khóa chính của đơn hàng.
+    public long id() { return getId(); }  // Cách gọi ngắn của getId().
 
-    public String getOrderNumber() { return orderNumber; }
-    public void setOrderNumber(String orderNumber) { this.orderNumber = orderNumber; }
-    public String orderNumber() { return getOrderNumber(); }
+    public String getOrderNumber() { return orderNumber; }  // Đọc mã đơn hiển thị cho người dùng.
+    public String orderNumber() { return getOrderNumber(); }  // Cách gọi ngắn của getOrderNumber().
 
-    public long getCustomerId() { return customerId; }
-    public void setCustomerId(long customerId) { this.customerId = customerId; }
-    public long customerId() { return getCustomerId(); }
+    public long getCustomerId() { return customerId; }  // Đọc ID khách sở hữu đơn.
+    public long customerId() { return getCustomerId(); }  // Cách gọi ngắn của getCustomerId().
 
-    public Long getPaymentId() { return paymentId; }
-    public void setPaymentId(Long paymentId) { this.paymentId = paymentId; }
-    public Long paymentId() { return getPaymentId(); }
+    public Long getPaymentId() { return paymentId; }  // Đọc ID thanh toán chính, có thể chưa được gắn.
+    public Long paymentId() { return getPaymentId(); }  // Cách gọi ngắn của getPaymentId().
 
-    public OrderStatus getStatus() { return status; }
-    public void setStatus(OrderStatus status) { this.status = status; }
-    public OrderStatus status() { return getStatus(); }
+    public OrderStatus getStatus() { return status; }  // Đọc trạng thái hiện tại.
+    public OrderStatus status() { return getStatus(); }  // Cách gọi ngắn của getStatus().
 
-    public BigDecimal getSubtotal() { return subtotal; }
-    public void setSubtotal(BigDecimal subtotal) { this.subtotal = subtotal; }
-    public BigDecimal subtotal() { return getSubtotal(); }
+    public BigDecimal getSubtotal() { return amounts.subtotal(); }  // Đọc tổng tiền hàng trước khi giảm.
+    public BigDecimal subtotal() { return getSubtotal(); }  // Cách gọi ngắn của getSubtotal().
 
-    public BigDecimal getDiscount() { return discount; }
-    public void setDiscount(BigDecimal discount) { this.discount = discount; }
-    public BigDecimal discount() { return getDiscount(); }
+    public BigDecimal getDiscount() { return amounts.discount(); }  // Đọc số tiền được giảm.
+    public BigDecimal discount() { return getDiscount(); }  // Cách gọi ngắn của getDiscount().
 
-    public BigDecimal getShippingFee() { return shippingFee; }
-    public void setShippingFee(BigDecimal shippingFee) { this.shippingFee = shippingFee; }
-    public BigDecimal shippingFee() { return getShippingFee(); }
+    public BigDecimal getShippingFee() { return amounts.shippingFee(); }  // Đọc phí vận chuyển.
+    public BigDecimal shippingFee() { return getShippingFee(); }  // Cách gọi ngắn của getShippingFee().
 
-    public BigDecimal getTotal() { return total; }
-    public void setTotal(BigDecimal total) { this.total = total; }
-    public BigDecimal total() { return getTotal(); }
+    public BigDecimal getTotal() { return amounts.total(); }  // Đọc tổng tiền khách phải trả.
+    public BigDecimal total() { return getTotal(); }  // Cách gọi ngắn của getTotal().
 
-    public String getRecipientName() { return recipientName; }
-    public void setRecipientName(String recipientName) { this.recipientName = recipientName; }
-    public String recipientName() { return getRecipientName(); }
+    public String getRecipientName() { return delivery.recipientName(); }  // Đọc tên người nhận lúc đặt.
+    public String recipientName() { return getRecipientName(); }  // Cách gọi ngắn của getRecipientName().
 
-    public String getRecipientPhone() { return recipientPhone; }
-    public void setRecipientPhone(String recipientPhone) { this.recipientPhone = recipientPhone; }
-    public String recipientPhone() { return getRecipientPhone(); }
+    public String getRecipientPhone() { return delivery.recipientPhone(); }  // Đọc số điện thoại người nhận.
+    public String recipientPhone() { return getRecipientPhone(); }  // Cách gọi ngắn của getRecipientPhone().
 
-    public String getShippingAddress() { return shippingAddress; }
-    public void setShippingAddress(String shippingAddress) { this.shippingAddress = shippingAddress; }
-    public String shippingAddress() { return getShippingAddress(); }
+    public String getShippingAddress() { return delivery.shippingAddress(); }  // Đọc địa chỉ giao lúc đặt.
+    public String shippingAddress() { return getShippingAddress(); }  // Cách gọi ngắn của getShippingAddress().
 
-    public OffsetDateTime getCreatedAt() { return createdAt; }
-    public void setCreatedAt(OffsetDateTime createdAt) { this.createdAt = createdAt; }
-    public OffsetDateTime createdAt() { return getCreatedAt(); }
+    public OffsetDateTime getCreatedAt() { return createdAt; }  // Đọc thời điểm tạo bản ghi.
+    public OffsetDateTime createdAt() { return getCreatedAt(); }  // Cách gọi ngắn của getCreatedAt().
 
-    public OffsetDateTime getUpdatedAt() { return updatedAt; }
-    public void setUpdatedAt(OffsetDateTime updatedAt) { this.updatedAt = updatedAt; }
-    public OffsetDateTime updatedAt() { return getUpdatedAt(); }
+    public OffsetDateTime getUpdatedAt() { return updatedAt; }  // Đọc thời điểm cập nhật gần nhất.
+    public OffsetDateTime updatedAt() { return getUpdatedAt(); }  // Cách gọi ngắn của getUpdatedAt().
 
+    // Jackson bỏ qua danh sách lồng này khi chuyển đối tượng sang JSON.
     @com.fasterxml.jackson.annotation.JsonIgnore
-    public java.util.List<OrderItem> getItems() { return items; }
-    public void setItems(java.util.List<OrderItem> items) { this.items = java.util.List.copyOf(items); }
+    public List<OrderItem> getItems() { return items; }  // Đọc danh sách dòng hàng.
+    public void setItems(List<OrderItem> items) {
+        List<OrderItem> snapshot = List.copyOf(items);
+        if (snapshot.stream().anyMatch(item -> item.orderId() != id))
+            throw new IllegalArgumentException("Order items must belong to this order");
+        this.items = snapshot;
+    }
 
-    public static BigDecimal calculate(BigDecimal subtotal, BigDecimal discount, BigDecimal shippingFee) {
+    public BigDecimal calculate() {
+        if (items.isEmpty()) throw new IllegalStateException("Cannot calculate an order without items");
+        return items.stream().map(OrderItem::lineTotal).reduce(BigDecimal.ZERO, BigDecimal::add);
+    }
+
+    public void confirm() { requireStatus(OrderStatus.PENDING); status = OrderStatus.CONFIRMED; }
+    public void startProcessing() { requireStatus(OrderStatus.CONFIRMED); status = OrderStatus.PROCESSING; }
+    public void markShipped() { requireStatus(OrderStatus.PROCESSING); status = OrderStatus.SHIPPED; }
+    public void markDelivered() { requireStatus(OrderStatus.SHIPPED); status = OrderStatus.DELIVERED; }
+
+    public void cancel(String reason) {
+        if (reason == null || reason.isBlank()) throw new IllegalArgumentException("cancellation reason is required");
+        if (status != OrderStatus.PENDING && status != OrderStatus.CONFIRMED && status != OrderStatus.PROCESSING)
+            throw new IllegalStateException("Order cannot be cancelled from " + status);
+        status = OrderStatus.CANCELLED;
+    }
+
+    public static BigDecimal calculatePayableAmount(BigDecimal subtotal, BigDecimal discount, BigDecimal shippingFee) {
+        Objects.requireNonNull(subtotal, "subtotal");
+        Objects.requireNonNull(discount, "discount");
+        Objects.requireNonNull(shippingFee, "shippingFee");
+        if (subtotal.signum() < 0 || discount.signum() < 0 || discount.compareTo(subtotal) > 0
+                || shippingFee.signum() < 0)
+            throw new IllegalArgumentException("Invalid order amounts");
         return subtotal.subtract(discount).add(shippingFee);
+    }
+
+    private void requireStatus(OrderStatus expected) {
+        if (status != expected) throw new IllegalStateException("Order transition is not allowed from " + status);
+    }
+
+    private record Amounts(BigDecimal subtotal, BigDecimal discount, BigDecimal shippingFee, BigDecimal total) {
+        private Amounts {
+            if (total == null || total.compareTo(calculatePayableAmount(subtotal, discount, shippingFee)) != 0)
+                throw new IllegalArgumentException("Order total does not match its amount breakdown");
+        }
+    }
+
+    private record DeliverySnapshot(String recipientName, String recipientPhone, String shippingAddress) {
+        private DeliverySnapshot {
+            Objects.requireNonNull(recipientName, "recipientName");
+            Objects.requireNonNull(recipientPhone, "recipientPhone");
+            Objects.requireNonNull(shippingAddress, "shippingAddress");
+        }
     }
 }

@@ -47,6 +47,14 @@ public final class ServletSupport {
         response.setHeader("Location",request.getContextPath()+path);
     }
 
+    /** Hiển thị lỗi bằng trang JSP cho người dùng trình duyệt, thay cho JSON của ErrorHandlingFilter. */
+    public static void errorPage(HttpServletRequest request, HttpServletResponse response, int status, String message)
+            throws ServletException, IOException {
+        response.setStatus(status);
+        request.setAttribute("error", message);
+        request.getRequestDispatcher("/WEB-INF/views/error.jsp").forward(request, response);
+    }
+
     public static void text(HttpServletResponse response, int status, String message) throws IOException {
         response.setStatus(status);
         response.setContentType("text/plain;charset=UTF-8");

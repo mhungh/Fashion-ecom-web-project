@@ -10,7 +10,7 @@ Tạo các Neon branch/database/role độc lập (không dùng dữ liệu th�
 | Integration test | fashion_test | fashion_test_role | TEST_DB_* |
 | Production | fashion_prod | fashion_app_role | DB_* ở server triển khai |
 
-Ví dụ chỉ minh họa, không phải thông tin đăng nhập. Ưu tiên direct endpoint (không phải hostname -pooler) khi chạy migration và IT; giữ Hikari pool nhỏ. Role migration/test cần quyền DDL phù hợp; role runtime chỉ cấp quyền truy cập dữ liệu cần thiết, không nên là owner/superuser trong production.
+Ví dụ chỉ minh họa, không phải thông tin đăng nhập. Ưu tiên direct endpoint (không phải hostname -pooler) khi chạy migration và IT; giữ pool Tomcat nhỏ. Role migration/test cần quyền DDL phù hợp; role runtime chỉ cấp quyền truy cập dữ liệu cần thiết, không nên là owner/superuser trong production.
 
 ## 2. JDBC và TLS
 
@@ -24,7 +24,7 @@ DB_PASSWORD=
 DB_POOL_SIZE=5
 ```
 
-AppConfig mặc định thêm `sslmode=verify-full` nếu không có. URL mẫu Neon có `sslmode=require` cần sửa thành `verify-full`: require mã hóa nhưng không xác minh đầy đủ danh tính máy chủ. Code dùng `DefaultJavaSSLFactory` với truststore Java và hostname verification của driver. Nếu thiếu CA, kiểm tra/cập nhật JDK/truststore theo quy trình quản trị; không tắt TLS để xử lý lỗi kết nối. Local PostgreSQL trên chính máy mới được dùng `sslmode=disable` và `APP_ENV=local` (hoặc test); remote vẫn bắt buộc verify-full.
+Với Tomcat, DB_URL phải ghi rõ `sslmode=verify-full` khi kết nối Neon. URL mẫu Neon có `sslmode=require` cần sửa thành `verify-full`: require mã hóa nhưng không xác minh đầy đủ danh tính máy chủ. Code dùng `DefaultJavaSSLFactory` với truststore Java và hostname verification của driver. Nếu thiếu CA, kiểm tra/cập nhật JDK/truststore theo quy trình quản trị; không tắt TLS để xử lý lỗi kết nối. Local PostgreSQL trên chính máy mới được dùng `sslmode=disable` và `APP_ENV=local` (hoặc test); remote vẫn bắt buộc verify-full.
 
 Đặt biến môi trường của chạy Maven/Tomcat/IDE; Java không tự đọc file `.env`. Không gửi ảnh chụp secret, không commit file cấu hình thật. `.env.example` chỉ là mẫu. Tạo branch/role và đặt credential bằng chính tài khoản Neon của nhóm.
 
@@ -50,6 +50,8 @@ psql -X -W -v ON_ERROR_STOP=1 -f database/checks/03_checkout_preflight.sql
 # DỪNG nếu bất kỳ count > 0; chỉ chạy V008 khi đã đối soát mapping thật.
 psql -X -W -v ON_ERROR_STOP=1 --single-transaction -f database/migrations/V008__checkout_references.sql
 psql -X -W -v ON_ERROR_STOP=1 --single-transaction -f database/migrations/V009__email_outbox.sql
+psql -X -W -v ON_ERROR_STOP=1 --single-transaction -f database/migrations/V010__vnpay_sandbox.sql
+psql -X -W -v ON_ERROR_STOP=1 --single-transaction -f database/migrations/V011__inventory_adjustment_requests.sql
 ```
 
 Branch đã có schema 001/002: kiểm tra phiên bản và cấu trúc thật trước, chạy preflight rồi migration 003; không chạy lại baseline một cách mù quáng (baseline có đoạn import payment cũ). Nếu tìm thấy orphan/mismatch, dừng lại và xác minh mapping với người phụ trách; không xóa khách hàng/order/history để ép constraint thành công. Nếu validation fail, 003 rollback toàn bộ; không tự sửa dữ liệu.
@@ -94,3 +96,24 @@ Task 3 bổ sung kiểm thử catalog/cart và hai transaction cạnh tranh SKU 
 Task 4: chạy V006 trước khi khởi động WAR; xem docs/auth-account.md để cấp ADMIN đầu tiên bằng CLI offline (không tạo tài khoản/mật khẩu mặc định). DB IT bổ sung bootstrap, session version, role/active và address ownership.
 
 Task 5: V007 và V008 phải có trước khi chạy WAR; tạo Coupon/Payment/CheckoutRequest và FK. Cập nhật quyền runtime tối thiểu trên bảng và identity sequence mới theo cách nhóm đang cấp quyền. IT áp dụng đầy đủ migration trong schema test cô lập; có kịch bản song song và lỗi SQL cuối transaction. Xem [checkout](checkout-cod.md).
+
+## Tomcat JNDI
+
+1. Chạy `mvn clean verify` với JDK 17 trở lên. Dùng Tomcat 10.1. Đặt driver PostgreSQL vào thư mục lib dùng chung của Tomcat để server có thể tạo DataSource trước khi nạp ứng dụng. Nếu chưa có driver, trên macOS chạy hai lệnh sau khi đặt CATALINA_BASE đúng thư mục máy chủ.
+
+```sh
+mkdir -p "$CATALINA_BASE/lib"
+cp "$HOME/.m2/repository/org/postgresql/postgresql/42.7.5/postgresql-42.7.5.jar" "$CATALINA_BASE/lib/"
+```
+
+2. Trong IntelliJ, mở Run → Edit Configurations → Tomcat Server → Server → VM options và thêm dòng sau để Tomcat đọc biến môi trường trong context.xml.
+
+```text
+-Dorg.apache.tomcat.util.digester.PROPERTY_SOURCE=org.apache.tomcat.util.digester.EnvironmentPropertySource
+```
+
+Nếu chạy bằng catalina.sh, thêm tùy chọn này vào CATALINA_OPTS trong bin/setenv.sh của CATALINA_BASE.
+
+3. Đặt APP_ENV, DB_URL, DB_USERNAME, DB_PASSWORD và DB_POOL_SIZE=5 trong môi trường của Tomcat theo mẫu ở trên. Không đưa mật khẩu vào WAR. Triển khai target/fashion-ecommerce.war và khởi động lại Tomcat. Nếu IDE dùng context riêng, bảo đảm Resource trong META-INF/context.xml cũng có trong context được triển khai.
+4. Tomcat cấp Resource jdbc/fashionstore. ConnectionPool tra java:comp/env/jdbc/fashionstore qua JNDI. Listener kiểm tra kết nối bằng isValid(5) trước khi mở ứng dụng. Nếu thiếu tên JNDI, kiểm tra Resource. Nếu thiếu org.postgresql.Driver, kiểm tra lib của server.
+5. Khi chạy CLI hoặc kiểm thử ngoài Tomcat, DataSourceProvider dùng PGSimpleDataSource trực tiếp. Không cần máy chủ JNDI để chạy Maven. Với checkout VNPay, áp dụng V010 sau V009 trên DB thử.

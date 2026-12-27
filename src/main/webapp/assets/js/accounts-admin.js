@@ -2,6 +2,7 @@
 const root=document.getElementById('accounts-admin'), $=id=>document.getElementById(id);
 const status=$('account-status'), adminId=root.dataset.adminId, base=root.dataset.base, csrf=root.dataset.csrf;
 const pages={staff:1,customer:1}, more={staff:false,customer:false}, size=20;
+const ROLE_LABELS={ADMIN:'Quản trị viên',SALES_STAFF:'Bán hàng',INVENTORY_STAFF:'Nhân viên kho'};
 let busy=false;
 function message(text,error=false){
   status.textContent=text;status.className=text?'message '+(error?'error':'success'):'';
@@ -33,9 +34,9 @@ function renderStaff(list){
     const row=document.createElement('tr'),self=String(staff.id)===adminId;
     cell(row,staff.email+(self?' (Bạn)':''));
     const roleCell=cell(row,''),select=document.createElement('select');select.setAttribute('aria-label','Vai trò của '+staff.email);select.disabled=self;
-    for(const role of ['ADMIN','SALES_STAFF','INVENTORY_STAFF']){const option=document.createElement('option');option.value=role;option.textContent=role;select.append(option);}select.value=staff.role;
+    for(const role of ['ADMIN','SALES_STAFF','INVENTORY_STAFF']){const option=document.createElement('option');option.value=role;option.textContent=ROLE_LABELS[role];select.append(option);}select.value=staff.role;
     roleCell.append(select);stateCell(row,staff.active);const actions=cell(row,'');actions.className='row-actions';
-    actions.append(button('Lưu role',async()=>{
+    actions.append(button('Đổi vai trò',async()=>{
       if(!confirm('Đổi vai trò của '+staff.email+'? Phiên hiện tại của nhân viên sẽ hết hiệu lực.'))return;
       await api('staff',{action:'updateRole',staffId:staff.id,role:select.value});await load('staff');
     },self));
@@ -60,14 +61,17 @@ async function load(kind){
   if(!Array.isArray(list))throw new Error('Phản hồi không hợp lệ.');
   more[kind]=list.length===size;$(kind+'-page').textContent='Trang '+pages[kind];
   if(kind==='staff')renderStaff(list);else renderCustomers(list);
+  // Nhãn cột cho giao diện điện thoại, nơi mỗi hàng hiện thành một thẻ.
+  const body=$(kind+'-rows'),heads=[...body.closest('table').tHead.rows[0].cells];
+  for(const row of body.rows)if(row.cells.length>1)[...row.cells].forEach((td,i)=>{td.dataset.label=heads[i].textContent;});
 }
 function disable(value){
   busy=value;root.querySelectorAll('button').forEach(b=>b.disabled=value||b.dataset.fixedDisabled==='1');
   if(!value)for(const kind of ['staff','customer']){$(kind+'-prev').disabled=pages[kind]===1;$(kind+'-next').disabled=!more[kind];}
 }
-async function run(work){
+async function run(work,done='Đã cập nhật.'){
   if(busy)return;disable(true);message('Đang xử lý…');
-  try{await work();message('Đã cập nhật.');}
+  try{await work();message(done);}
   catch(e){message(e.message+' Kiểm tra trạng thái trước khi thử lại.',true);}
   finally{disable(false);}
 }
@@ -82,9 +86,9 @@ form.addEventListener('submit',event=>{
   });
 });
 for(const kind of ['staff','customer']){
-  $(kind+'-prev').addEventListener('click',()=>run(async()=>{if(pages[kind]>1){pages[kind]--;await load(kind);}}));
-  $(kind+'-next').addEventListener('click',()=>run(async()=>{if(more[kind]){pages[kind]++;await load(kind);}}));
+  $(kind+'-prev').addEventListener('click',()=>run(async()=>{if(pages[kind]>1){pages[kind]--;await load(kind);}},''));
+  $(kind+'-next').addEventListener('click',()=>run(async()=>{if(more[kind]){pages[kind]++;await load(kind);}},''));
 }
-$('reload-staff').addEventListener('click',()=>run(()=>load('staff')));
-$('reload-customers').addEventListener('click',()=>run(()=>load('customer')));
-run(async()=>{await load('staff');await load('customer');});
+$('reload-staff').addEventListener('click',()=>run(()=>load('staff'),''));
+$('reload-customers').addEventListener('click',()=>run(()=>load('customer'),''));
+run(async()=>{await load('staff');await load('customer');},'');

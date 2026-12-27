@@ -1,7 +1,7 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const {orderTargets, shipmentTargets, positiveId, requestJson, canCollect} =
+const {orderTargets, shipmentTargets, positiveId, requestJson, canCollect, nextHint} =
   require('../../main/webapp/assets/js/order-admin.js');
 
 test('order actions follow OrderService and payment cancellation gate', () => {
@@ -63,4 +63,13 @@ test('GET is read only and reports errors; no success inferred on rejected fetch
   await assert.rejects(requestJson('/context/api/admin/orders','token',{},async () => {throw new Error('network');}));
   await assert.rejects(requestJson('/context/api/admin/orders','token',undefined,async () =>
     ({ok:true,status:200,json:async()=>{throw new Error('HTML');}})));
+});
+
+test('staff hint points to the panel holding the next step', () => {
+  const hint = (status, shipment, payment) => nextHint({order:{status,total:1},shipment,payment});
+  assert.match(hint('PROCESSING',null,null), /Tạo vận đơn/);
+  assert.match(hint('PROCESSING',{status:'PENDING'},null), /Xuất kho/);
+  assert.match(hint('SHIPPED',{status:'FAILED'},null), /giao lại/);
+  assert.match(hint('PENDING',null,{method:'VNPAY',status:'PENDING'}), /chưa thanh toán/);
+  assert.match(hint('DELIVERED',{status:'DELIVERED'},{method:'COD',status:'PENDING',amount:1}), /COD/);
 });

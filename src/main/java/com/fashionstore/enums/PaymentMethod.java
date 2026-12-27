@@ -1,2 +1,2 @@
 package com.fashionstore.enums;
-public enum PaymentMethod { COD }
+public enum PaymentMethod { COD, VNPAY }

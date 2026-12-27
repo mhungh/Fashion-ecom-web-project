@@ -26,7 +26,7 @@ Tất cả GET cần session ADMIN; POST cần thêm header X-CSRF-Token từ se
 | products | id hoặc page/size | id (null tạo), categoryId, name, description, active |
 | variants | productId | id (null tạo), productId, sku, variantName, size, color, price, active |
 | product-images | productId | action = save, id (null tạo), productId, imageUrl, primary, sortOrder; hoặc action=delete, id, productId |
-| inventory (cũ) | tất cả stock | variantId, delta |
+| inventory (cũ) | tất cả stock | requestId (UUID, gửi lại thì dùng mã cũ), variantId, delta |
 
 Ví dụ body tạo biến thể (productId thay bằng ID thật):
 ```json

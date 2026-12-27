@@ -1,6 +1,7 @@
 package com.fashionstore.controller.customer;
 import com.fashionstore.controller.ServletSupport;
 import com.fashionstore.controller.auth.AuthServletSupport;
+import com.fashionstore.exception.BusinessException;
 import com.fashionstore.service.CheckoutService;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.annotation.WebServlet;
@@ -14,8 +15,14 @@ public final class CheckoutResultServlet extends HttpServlet {
         w.setHeader("Cache-Control","no-store");
         long customer=AuthServletSupport.getCustomerId(r);
         if(customer==0){ServletSupport.text(w,401,"Authentication required");return;}
-        var receipt=service.receipt(customer,ServletSupport.positiveLong(r,"id"));
-        r.setAttribute("receipt",receipt);
+        try{
+            r.setAttribute("receipt",service.receipt(customer,ServletSupport.positiveLong(r,"id")));
+        }catch(BusinessException e){
+            // Đơn của khách khác cũng báo không tìm thấy, để không lộ đơn đó có tồn tại.
+            ServletSupport.errorPage(r,w,e.status(),"Không tìm thấy đơn hàng.");return;
+        }catch(IllegalArgumentException e){
+            ServletSupport.errorPage(r,w,400,"Mã đơn hàng không hợp lệ.");return;
+        }
         r.getRequestDispatcher("/WEB-INF/views/customer/checkout-result.jsp").forward(r,w);
     }
 }

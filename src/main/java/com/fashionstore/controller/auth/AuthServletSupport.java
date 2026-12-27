@@ -112,7 +112,10 @@ public final class AuthServletSupport {
     /** Navigation hints only; protected paths still validate DB session/role. */
     public static void navigation(HttpServletRequest request) {
         request.setAttribute("isCustomer",customer(request)!=null);
-        request.setAttribute("isStaff",staff(request)!=null);
+        SessionUser staff=staff(request);
+        request.setAttribute("isStaff",staff!=null);
+        // Menu quản trị dựa vào vai trò để chỉ hiện mục được phép mở.
+        if(staff!=null)request.setAttribute("staffRole",staff.role());
     }
 
     public static boolean htmlForm(HttpServletRequest request){return "1".equals(request.getParameter("view"));}

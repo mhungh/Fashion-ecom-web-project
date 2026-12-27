@@ -3,6 +3,7 @@
 const placeForm = document.getElementById('place-order-form');
 if (placeForm) {
   const button = placeForm.querySelector('button[type="submit"]');
+  const initialLabel = button.textContent;
   let submitting = false;
   placeForm.addEventListener('submit', event => {
     if (submitting) { event.preventDefault(); return; }
@@ -11,6 +12,6 @@ if (placeForm) {
     button.textContent = 'Đang xử lý…';
   });
   window.addEventListener('pageshow', () => {
-    submitting = false; button.disabled = false; button.textContent = 'Đặt hàng COD';
+    submitting = false; button.disabled = false; button.textContent = initialLabel;
   });
 }

@@ -6,12 +6,33 @@ import java.sql.*;
 import java.time.OffsetDateTime;
 import java.util.UUID;
 public final class PaymentDAO {
-    public long insertCod(Connection c,BigDecimal total)throws SQLException{
-        try(var s=c.prepareStatement("INSERT INTO payments(method,status,amount,transaction_reference) VALUES('COD','PENDING',?,?) RETURNING id")){
-            s.setBigDecimal(1,total);s.setString(2,"COD-"+UUID.randomUUID());
+    public long insert(Connection c,BigDecimal total,PaymentMethod method)throws SQLException{
+        try(var s=c.prepareStatement("INSERT INTO payments(method,status,amount,transaction_reference) VALUES(?,'PENDING',?,?) RETURNING id")){
+            s.setString(1,method.name());
+            s.setBigDecimal(2,total);
+            s.setString(3,method==PaymentMethod.COD ? "COD-"+UUID.randomUUID() : UUID.randomUUID().toString().replace("-",""));
             try(var r=s.executeQuery()){r.next();return r.getLong(1);}
         }
     }
+    public Long orderForReference(Connection c, String ref) throws SQLException {
+        String sql = "SELECT o.id FROM orders o JOIN payments p ON o.payment_id=p.id " +
+                     "WHERE p.method='VNPAY' AND p.transaction_reference=?";
+        try(var s=c.prepareStatement(sql)){
+            s.setString(1,ref);
+            try(var r=s.executeQuery()){return r.next()?r.getLong(1):null;}
+        }
+    }
+
+    public void paidOnline(Connection c,long id,String number) throws SQLException {
+        String sql="UPDATE payments SET status='PAID', vnp_transaction_no=?, collected_at=now(), updated_at=now() "+
+                   "WHERE id=? AND method='VNPAY' AND status='PENDING'";
+        try(var s=c.prepareStatement(sql)){
+            s.setString(1,number);
+            s.setLong(2,id);
+            if(s.executeUpdate()!=1) throw new SQLException("Payment changed");
+        }
+    }
+
     public void link(Connection c,long orderId,long paymentId)throws SQLException{
         try(var s=c.prepareStatement("INSERT INTO order_payments(payment_id,order_id) VALUES (?,?)")){
             s.setLong(1,paymentId);s.setLong(2,orderId);s.executeUpdate();
@@ -32,7 +53,7 @@ public final class PaymentDAO {
         }
     }
     public boolean recordCollected(Connection c,long id,long actor)throws SQLException{
-        try(var s=c.prepareStatement("UPDATE payments SET status='PAID',updated_at=now(),collected_at=now(),collected_by_staff_id=? WHERE id=? AND status='PENDING'")){
+        try(var s=c.prepareStatement("UPDATE payments SET status='PAID',updated_at=now(),collected_at=now(),collected_by_staff_id=? WHERE id=? AND method='COD' AND status='PENDING'")){
             s.setLong(1,actor);s.setLong(2,id);return s.executeUpdate()==1;
         }
     }

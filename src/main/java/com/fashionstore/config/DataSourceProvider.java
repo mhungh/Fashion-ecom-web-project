@@ -1,29 +1,18 @@
 package com.fashionstore.config;
 
-import com.zaxxer.hikari.HikariConfig;
-import com.zaxxer.hikari.HikariDataSource;
+import org.postgresql.ds.PGSimpleDataSource;
 
+/** Nguồn JDBC không tạo pool, dành riêng cho CLI và kiểm thử không có JNDI. */
 public final class DataSourceProvider {
 
     private DataSourceProvider() {}
 
-    public static HikariDataSource create(AppConfig app) {
-        return new HikariDataSource(configuration(app));
-    }
-
-    static HikariConfig configuration(AppConfig app) {
-        HikariConfig config = new HikariConfig();
-        config.setDriverClassName("org.postgresql.Driver");
-        config.setJdbcUrl(app.dbUrl());
-        config.setUsername(app.dbUsername());
-        config.setPassword(app.dbPassword());
-        config.addDataSourceProperty("sslfactory", "org.postgresql.ssl.DefaultJavaSSLFactory");
-        config.setMaximumPoolSize(app.poolSize());
-        config.setMinimumIdle(0);
-        config.setConnectionTimeout(10_000);
-        config.setValidationTimeout(5_000);
-        config.setInitializationFailTimeout(10_000);
-        config.setPoolName("fashion-store");
-        return config;
+    public static PGSimpleDataSource create(AppConfig app) {
+        var source = new PGSimpleDataSource();
+        source.setUrl(app.dbUrl());
+        source.setUser(app.dbUsername());
+        source.setPassword(app.dbPassword());
+        source.setSslfactory("org.postgresql.ssl.DefaultJavaSSLFactory");
+        return source;
     }
 }

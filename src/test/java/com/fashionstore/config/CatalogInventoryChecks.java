@@ -59,7 +59,7 @@ final class CatalogInventoryChecks {
         assertTrue(catalog.page("",null,1,100).categories().stream().noneMatch(c->c.getId()==f.category()));
         assertEquals(1,catalog.page("",f.category(),1,10).items().size()); // category only hides menu
 
-        inventory.adjust(f.variant(),2);
+        inventory.adjust(UUID.randomUUID(), f.variant(),2);
         long buyer=new AuthService(tx).register("catalog-"+unique()+"@example.invalid","synthetic-password-for-IT-only","Catalog Buyer",null);
         var cart=new CartService(tx,catalog);
         cart.addItem(buyer,f.variant(),1);
@@ -87,7 +87,7 @@ final class CatalogInventoryChecks {
         Fixture f=fixture(tx);
         var dao=new InventoryItemDAO();
         var inventory=new InventoryService(dao,tx);
-        inventory.adjust(f.variant(),1);
+        inventory.adjust(UUID.randomUUID(), f.variant(),1);
         CountDownLatch ready=new CountDownLatch(2);
         ExecutorService workers=Executors.newFixedThreadPool(2);
         Callable<Boolean> reserve=()->{
@@ -108,7 +108,7 @@ final class CatalogInventoryChecks {
         } finally {workers.shutdownNow();}
         var stock=tx.inTransaction(c->dao.findByVariant(c,f.variant()));
         assertEquals(1,stock.onHand()); assertEquals(1,stock.reserved()); assertEquals(0,stock.available());
-        assertThrows(ConflictException.class,()->inventory.adjust(f.variant(),-1));
+        assertThrows(ConflictException.class,()->inventory.adjust(UUID.randomUUID(), f.variant(),-1));
         tx.inTransaction(c->{inventory.release(c,f.variant(),1);return null;});
         assertEquals(1,tx.inTransaction(c->dao.findByVariant(c,f.variant())).available());
         tx.inTransaction(c->{inventory.reserve(c,f.variant(),1);return null;});
@@ -117,14 +117,14 @@ final class CatalogInventoryChecks {
         tx.inTransaction(c->{inventory.deduct(c,f.variant(),1);return null;}); // historical reserved item may dispatch
         var after=tx.inTransaction(c->dao.findByVariant(c,f.variant()));
         assertEquals(0,after.onHand()); assertEquals(0,after.reserved());
-        inventory.adjust(f.variant(),1);
+        inventory.adjust(UUID.randomUUID(), f.variant(),1);
         // Disabled variant must reject even when physical stock is available.
         assertThrows(ConflictException.class,()->tx.inTransaction(c->{inventory.reserve(c,f.variant(),1);return null;}));
         new ProductService(tx).saveVariant(f.variant(),f.product(),f.sku(),"Enabled","M","Black",PRICE,true);
         new ProductService(tx).saveProduct(f.product(),f.category(),"Disabled product","",false);
         assertThrows(ConflictException.class,()->tx.inTransaction(c->{inventory.reserve(c,f.variant(),1);return null;}));
-        inventory.adjust(f.variant(),Integer.MAX_VALUE-1);
-        assertThrows(ConflictException.class,()->inventory.adjust(f.variant(),1));
+        inventory.adjust(UUID.randomUUID(), f.variant(),Integer.MAX_VALUE-1);
+        assertThrows(ConflictException.class,()->inventory.adjust(UUID.randomUUID(), f.variant(),1));
         assertEquals(Integer.MAX_VALUE,tx.inTransaction(c->dao.findByVariant(c,f.variant())).onHand());
     }
     static void inventoryAdjustmentRetry(TransactionManager tx) {
@@ -132,24 +132,20 @@ final class CatalogInventoryChecks {
         var dao = new InventoryItemDAO();
         var inventory = new InventoryService(dao, tx);
 
-        inventory.adjust(f.variant(), 10);
-
-        // Employee A: committed, but response was lost.
-        inventory.adjust(f.variant(), 5);
-
-        // Employee B: independent adjustment.
-        inventory.adjust(f.variant(), -5);
-
-        assertEquals(10, tx.inTransaction(c -> dao.findByVariant(c, f.variant())).onHand());
-
-        // Employee A retries the original operation.
-        inventory.adjust(f.variant(), 5);
-
-        var stock = tx.inTransaction(c -> dao.findByVariant(c, f.variant()));
-
-        System.out.println("Expected stock: 10");
-        System.out.println("Actual stock: " + stock.onHand());
-
-        assertEquals(15, stock.onHand());
+        inventory.adjust(UUID.randomUUID(), f.variant(), 10);
+        UUID requestA = UUID.randomUUID();
+        // A đã commit nhưng trình duyệt không nhận được phản hồi.
+        inventory.adjust(requestA, f.variant(), 5);
+        // B điều chỉnh độc lập, tồn quay về đúng 10 nên so sánh số tồn không phát hiện được lần gửi lại.
+        inventory.adjust(UUID.randomUUID(), f.variant(), -5);
+        // A gửi lại yêu cầu cũ.
+        assertEquals(10, inventory.adjust(requestA, f.variant(), 5).onHand());
+        // Dùng lại mã cho nội dung khác bị từ chối.
+        assertThrows(ConflictException.class, () -> inventory.adjust(requestA, f.variant(), 6));
+        // Yêu cầu bị từ chối không được giữ mã, lần sau vẫn xử lý được.
+        UUID rejected = UUID.randomUUID();
+        assertThrows(ConflictException.class, () -> inventory.adjust(rejected, f.variant(), -11));
+        inventory.adjust(UUID.randomUUID(), f.variant(), 1);
+        assertEquals(0, inventory.adjust(rejected, f.variant(), -11).onHand());
     }
 }

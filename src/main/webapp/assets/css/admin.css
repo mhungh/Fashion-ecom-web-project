@@ -1,0 +1,77 @@
+/* Khu vực quản trị. Nạp sau các file CSS khác để thống nhất cỡ chữ, bảng và menu. */
+.admin-body{--warn:#8a5a10;--warn-bg:#fbf0d6;font-size:.95rem}
+.admin-body .container{max-width:1240px;padding:1.5rem clamp(1rem,3vw,2rem) 3rem}
+.admin-body h1{font:700 1.65rem/1.25 system-ui,sans-serif;margin:0 0 1rem}
+.admin-body h2{font:700 1.15rem/1.35 system-ui,sans-serif;margin:0 0 .8rem}
+.admin-body h1:focus{outline:none}
+.admin-body .lead{color:var(--muted);margin:-.5rem 0 1rem}
+.admin-body :focus-visible{outline:2px solid var(--olive);outline-offset:2px}
+.skip-link{position:absolute;left:-999px}.skip-link:focus{left:1rem;top:.5rem;background:#fff;padding:.5rem 1rem;z-index:9}
+.admin-bar{background:var(--olive);color:#fff;display:flex;justify-content:space-between;align-items:center;gap:.5rem 1.5rem;flex-wrap:wrap;padding:.7rem clamp(1rem,3vw,2rem)}
+.admin-bar .brand span{font-weight:400;letter-spacing:0;margin-left:.4rem}
+.admin-user{display:flex;align-items:center;gap:.4rem 1.1rem;flex-wrap:wrap;font-size:.88rem}.admin-user form{margin:0}
+.admin-bar :focus-visible{outline-color:#fff}
+.role-tag{background:#ffffff26;border-radius:4px;padding:.15rem .55rem;font-weight:600}
+.link-button{background:none;border:0;padding:0;color:inherit;font-weight:400}.link-button:hover{text-decoration:underline}
+.admin-tabs{display:flex;gap:.2rem;overflow-x:auto;background:#fff;border-bottom:1px solid var(--border);padding:0 clamp(.5rem,2.4vw,1.5rem)}
+.admin-tabs a{padding:.8rem .75rem;white-space:nowrap;border-bottom:3px solid transparent}
+.admin-tabs a:hover{background:#f5f4ee;text-decoration:none}
+.admin-tabs [aria-current]{font-weight:700;color:var(--olive);border-color:var(--olive)}
+.task-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:1rem}
+.task-card{background:#fff;border:1px solid var(--border);border-radius:8px;padding:1.1rem 1.2rem;display:grid;gap:.15rem;color:var(--muted)}
+.task-card:hover{border-color:var(--olive);text-decoration:none}
+.task-card strong{font-size:2rem;line-height:1.1;font-variant-numeric:tabular-nums}.task-card span{font-weight:600}
+.task-card.has-work{color:#20231e;border-left:4px solid var(--olive)}
+.toolbar{display:flex;flex-wrap:wrap;gap:.8rem 1.2rem;align-items:end}.toolbar label{flex:0 1 280px}
+.toolbar .check-label{flex:0 1 auto;padding-bottom:.6rem}
+.admin-body .order-panel,.admin-body .panel,.admin-body .account-card{border-radius:8px;padding:1.2rem;margin:0 0 1rem}
+.admin-body .order-admin-shell{padding:0;gap:1rem;max-width:none}
+.admin-body input,.admin-body select,.admin-body textarea{padding:.5rem .6rem;font-weight:400}
+.admin-body button,.admin-body .secondary,.admin-body .button-link{padding:.5rem .85rem;white-space:nowrap}
+.admin-body .link-button{padding:0}
+.admin-body .account-card>form>button{width:auto;justify-self:start}
+.admin-body .message{margin:0 0 1rem}.admin-body .message[hidden]{display:none}
+/* Bảng: không ngắt chữ giữa từ, số căn phải. */
+.admin-body .account-table td,.admin-body .account-table th{padding:.6rem .7rem;overflow-wrap:break-word;vertical-align:middle}
+.admin-body .account-table th{font-size:.82rem;color:var(--muted);white-space:nowrap}
+.admin-body .num{text-align:right!important;font-variant-numeric:tabular-nums}
+.admin-body .order-badge,.order-money dd{white-space:nowrap}
+.admin-body tr.is-open{background:#f1f4ec}
+.admin-body tbody tr:hover{background:#faf9f5}
+.stock-form{display:flex;gap:.5rem;margin:0}.stock-form input{width:6rem}
+.stock-low{color:var(--warn);font-weight:700}.stock-tag{display:block;color:var(--warn);font-size:.78rem}.stock-tag:empty{display:none}
+.admin-body .narrow-card{max-width:640px;margin-left:0}
+.admin-body .account-card h2{margin-top:1.8rem}
+/* Các bước của đơn hàng. */
+.order-steps{display:flex;list-style:none;margin:1rem 0;padding:0;gap:.3rem}
+.order-steps li{flex:1;border-top:4px solid var(--border);padding-top:.4rem;font-size:.82rem;color:var(--muted)}
+.order-steps .done{border-color:var(--olive);color:#20231e}.order-steps [aria-current]{font-weight:700}
+.next-panel{border-left:4px solid var(--olive)!important}
+.back-row{display:flex;justify-content:space-between;gap:1rem}
+.admin-body .order-command{margin-top:.8rem}.admin-body .order-command textarea{min-height:0}
+.admin-body .order-info{grid-template-columns:auto minmax(0,1fr);gap:.4rem 1rem;margin:.6rem 0 0}.admin-body .order-info dt{color:var(--muted)}
+@media(max-width:700px){
+  .account-table:not(.stack-table){min-width:620px}
+  /* Mỗi hàng thành một thẻ, nhãn cột lấy từ data-label. */
+  .stack-table,.stack-table tbody,.stack-table tr,.stack-table td{display:block;width:100%;min-width:0!important}
+  .stack-table thead{display:none}
+  .stack-table tr{border:1px solid var(--border);border-radius:8px;padding:.4rem .8rem;margin-bottom:.7rem}.stack-table tr[hidden]{display:none}
+  .admin-body .stack-table td{display:flex;justify-content:space-between;align-items:center;gap:1rem;border:0;padding:.35rem 0;text-align:right}
+  .stack-table td::before{content:attr(data-label);color:var(--muted);font-size:.82rem;text-align:left;flex-shrink:0}
+  .stack-table td:not([data-label])::before{content:none}
+  .admin-body .stack-table td{flex-wrap:wrap}.stack-table td>small,.stack-table .commerce-muted{flex-basis:100%;margin:0}
+  .admin-user{font-size:.82rem;gap:.3rem .8rem}
+  .toolbar label{flex-basis:100%}
+  .admin-body input,.admin-body select,.admin-body textarea{font-size:16px}
+  .order-steps li{font-size:.72rem}
+}
+#record-detail:focus{outline:none}
+.admin-tabs{position:relative}
+@media(max-width:900px){
+  /* Một cột: đơn hàng, rồi tới khung có bước kế tiếp, sau đó mới tới các khung còn lại. */
+  .admin-body .order-detail-grid{display:flex;flex-direction:column;align-items:stretch;gap:0}
+  .admin-body .order-detail-grid>.order-stack{display:contents}
+  .order-detail-grid .order-panel{order:3}
+  .order-detail-grid>.order-stack:first-child>.order-panel:first-child{order:1}
+  .order-detail-grid .next-panel{order:2}
+}

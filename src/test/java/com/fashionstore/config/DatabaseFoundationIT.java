@@ -7,8 +7,7 @@ import com.fashionstore.enums.StaffRole;
 import com.fashionstore.service.AuthService;
 import com.fashionstore.util.PasswordUtil;
 import com.fashionstore.util.TransactionManager;
-import com.zaxxer.hikari.HikariConfig;
-import com.zaxxer.hikari.HikariDataSource;
+import org.postgresql.ds.PGSimpleDataSource;
 import org.junit.jupiter.api.*;
 import java.net.URI;
 import java.nio.file.Files;
@@ -23,8 +22,8 @@ import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 /** Real PostgreSQL integration checks. Never falls back to application DB credentials. */
 class DatabaseFoundationIT {
-    private static HikariDataSource control;
-    private static HikariDataSource isolated;
+    private static PGSimpleDataSource control;
+    private static PGSimpleDataSource isolated;
     private static TransactionManager tx;
     private static long initialAdmin;
     private static final String SCHEMA = "it_fashion_" + UUID.randomUUID().toString().replace("-", "");
@@ -62,13 +61,11 @@ class DatabaseFoundationIT {
             statement.execute("CREATE SCHEMA " + SCHEMA);
             schemaCreated = true;
         }
-        HikariConfig pool = DataSourceProvider.configuration(app);
-        pool.setPoolName("fashion-store-it");
-        pool.setSchema(SCHEMA);
-        isolated = new HikariDataSource(pool);
+        isolated = DataSourceProvider.create(app);
+        isolated.setCurrentSchema(SCHEMA);
         tx = new TransactionManager(isolated);
         tx.inTransaction(c -> {
-            // The pool sets search_path on every connection; fail before any DDL if isolation fails.
+            // The test DataSource sets search_path on every connection; fail before any DDL if isolation fails.
             try (Statement s = c.createStatement(); ResultSet rs = s.executeQuery("SELECT current_schema()")) {
                 assertTrue(rs.next());
                 assertEquals(SCHEMA, rs.getString(1));
@@ -84,6 +81,8 @@ class DatabaseFoundationIT {
         apply("database/migrations/V007__checkout_schema.sql");
         apply("database/migrations/V008__checkout_references.sql");
         apply("database/migrations/V009__email_outbox.sql");
+        apply("database/migrations/V010__vnpay_sandbox.sql");
+        apply("database/migrations/V011__inventory_adjustment_requests.sql");
         initialAdmin=new com.fashionstore.service.StaffService(tx).bootstrapFirstAdmin("bootstrap-"+UUID.randomUUID()+"@example.invalid",PASSWORD);
     }
 
@@ -91,28 +90,40 @@ class DatabaseFoundationIT {
     @Test void checkoutStaleReviewRollback() { CheckoutChecks.staleReviewAndRollback(tx); }
     @Test void checkoutConcurrentLastStock() throws Exception { CheckoutChecks.competingBuyers(tx,true); }
     @Test void checkoutConcurrentLastCouponUse() throws Exception { CheckoutChecks.competingBuyers(tx,false); }
+    @Test void onlineSuccess() throws Exception { CheckoutChecks.online(tx,initialAdmin,true); }
+    @Test void onlineFailure() throws Exception { CheckoutChecks.online(tx,initialAdmin,false); }
     @Test void checkoutCollectCodOnce() { CheckoutChecks.collectCod(tx,initialAdmin); }
     @Test void emailOutboxLifecycleAndRetry() { CheckoutChecks.emailOutboxLifecycleAndRetry(tx,initialAdmin); }
     @RepeatedTest(3)
     void concurrentCancelAndDispatch() throws Exception {
         CheckoutChecks.concurrentCancelAndDispatch(tx, initialAdmin);
     }
+    // Nghiệp vụ kho, đơn và vận chuyển của nhân viên.
+    @Test void fullLifecycleKeepsStockAndHistory() throws Exception { new StaffOrderChecks(tx, initialAdmin).fullLifecycleKeepsStockAndHistory(); }
+    @Test void skippedAndBackwardTransitionsRejected() throws Exception { new StaffOrderChecks(tx, initialAdmin).skippedAndBackwardTransitionsRejected(); }
+    @Test void cancelProcessingReleasesEverything() throws Exception { new StaffOrderChecks(tx, initialAdmin).cancelProcessingReleasesEverything(); }
+    @Test void cancelAfterDispatchRejected() throws Exception { new StaffOrderChecks(tx, initialAdmin).cancelAfterDispatchRejected(); }
+    @Test void createOrderIsAllOrNothing() throws Exception { new StaffOrderChecks(tx, initialAdmin).createOrderIsAllOrNothing(); }
+    @Test void createOrderRejectsForeignOrMismatchedLines() throws Exception { new StaffOrderChecks(tx, initialAdmin).createOrderRejectsForeignOrMismatchedLines(); }
+    @Test void discountAboveSubtotalRejected() { new StaffOrderChecks(tx, initialAdmin).discountAboveSubtotalRejected(); }
+    @Test void shipmentCreationRules() throws Exception { new StaffOrderChecks(tx, initialAdmin).shipmentCreationRules(); }
+    @Test void dashboardFollowsOrder() throws Exception { new StaffOrderChecks(tx, initialAdmin).dashboardFollowsOrder(); }
+    @Test void failedDeliveryRetryDeductsOnce() throws Exception { new StaffOrderChecks(tx, initialAdmin).failedDeliveryRetryDeductsOnce(); }
+    @Test void concurrentDoubleDispatchDeductsOnce() throws Exception { new StaffOrderChecks(tx, initialAdmin).concurrentDoubleDispatchDeductsOnce(); }
+    @Test void dispatchRollsBackWhenSecondSkuFails() throws Exception { new StaffOrderChecks(tx, initialAdmin).dispatchRollsBackWhenSecondSkuFails(); }
+    @Test void concurrentAdjustmentsAreNotLost() throws Exception { new StaffOrderChecks(tx, initialAdmin).concurrentAdjustmentsAreNotLost(); }
+    @Test void concurrentSameRequestAdjustsOnce() throws Exception { new StaffOrderChecks(tx, initialAdmin).concurrentSameRequestAdjustsOnce(); }
+    @Test void adjustmentInputRules() throws Exception { new StaffOrderChecks(tx, initialAdmin).adjustmentInputRules(); }
     private static String endpoint(URI uri) {
         return uri.getHost().toLowerCase(java.util.Locale.ROOT).replaceFirst("-pooler\\.", ".")
                 + ":" + (uri.getPort() == -1 ? 5432 : uri.getPort());
     }
 
     @AfterAll static void cleanup() throws SQLException {
-        if (isolated != null) isolated.close();
-        try {
-            if (control != null && schemaCreated) {
-                // Only the random, successfully created schema belonging to this run.
-                try (Connection c = control.getConnection(); Statement statement = c.createStatement()) {
-                    statement.execute("DROP SCHEMA " + SCHEMA + " CASCADE");
-                }
+        if (control != null && schemaCreated) {
+            try (Connection c = control.getConnection(); Statement statement = c.createStatement()) {
+                statement.execute("DROP SCHEMA " + SCHEMA + " CASCADE");
             }
-        } finally {
-            if (control != null) control.close();
         }
     }
 
@@ -203,6 +214,19 @@ class DatabaseFoundationIT {
             }
         });
         assertEquals(0L, count);
+    }
+
+    @Test void inventoryDaoKeepsCallerConnectionOpen() {
+        tx.inTransaction(c -> {
+            var inventory = new com.fashionstore.dao.InventoryDAO().getCentral(c);
+            assertNotNull(inventory);
+            assertEquals(1L, inventory.getId());
+            assertFalse(c.isClosed());
+            try (Statement s = c.createStatement(); ResultSet rs = s.executeQuery("SELECT 1")) {
+                assertTrue(rs.next());
+            }
+            return null;
+        });
     }
 
     @Test void catalogProductLifecycleAndCart() {

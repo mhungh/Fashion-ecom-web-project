@@ -16,17 +16,17 @@ import static org.junit.jupiter.api.Assertions.*;
 final class CheckoutChecks {
     private static final BigDecimal PRICE = new BigDecimal("100000.00");
 
-    private static String unique() {
+    static String unique() {
         return UUID.randomUUID().toString();
     }
 
-    private record Buyer(long id, long address) {
+    record Buyer(long id, long address) {
     }
 
-    private record SKU(long product, long variant, String code) {
+    record SKU(long product, long variant, String code) {
     }
 
-    private static Buyer buyer(TransactionManager tx) {
+    static Buyer buyer(TransactionManager tx) {
         long id = new AuthService(tx).register("checkout-" + unique() + "@example.invalid", "synthetic-password-for-IT-only", "Test Buyer", "0901234567");
         Address a = new Address();
         a.setStreet("123 Test");
@@ -36,13 +36,13 @@ final class CheckoutChecks {
         return new Buyer(id, new AddressService(tx).addAddress(id, a));
     }
 
-    private static SKU sku(TransactionManager tx, int onHand) {
+    static SKU sku(TransactionManager tx, int onHand) {
         long category = new CategoryService(tx).save(null, "Category " + unique(), true);
         var products = new ProductService(tx);
         long product = products.saveProduct(null, category, "Checkout " + unique(), "Fixture", true);
         String code = "SKU-" + unique();
         long variant = products.saveVariant(null, product, code, "Blue L", "L", "Blue", PRICE, true);
-        new InventoryService(new InventoryItemDAO(), tx).adjust(variant, onHand);
+        new InventoryService(new InventoryItemDAO(), tx).adjust(UUID.randomUUID(), variant, onHand);
         return new SKU(product, variant, code);
     }
 
@@ -54,16 +54,16 @@ final class CheckoutChecks {
         return new Coupon(id, draft.code(), draft.type(), draft.value(), draft.minOrderAmount(), null, draft.startsAt(), draft.endsAt(), limit, true);
     }
 
-    private static CheckoutRequest request(Buyer buyer, String coupon) {
+    static CheckoutRequest request(Buyer buyer, String coupon) {
         return new CheckoutRequest(buyer.address(), "Test Buyer", "0901234567", coupon, UUID.randomUUID(), null);
     }
 
-    private static CheckoutRequest ready(CheckoutService service, Buyer buyer, CheckoutRequest request) {
+    static CheckoutRequest ready(CheckoutService service, Buyer buyer, CheckoutRequest request) {
         var review = service.preview(buyer.id(), request);
         return new CheckoutRequest(request.addressId(), request.recipientName(), request.recipientPhone(), request.couponCode(), request.requestKey(), review.hash());
     }
 
-    private static long count(TransactionManager tx, String sql, long id) {
+    static long count(TransactionManager tx, String sql, long id) {
         return tx.inTransaction(c -> {
             try (var s = c.prepareStatement(sql)) {
                 s.setLong(1, id);
@@ -384,5 +384,59 @@ final class CheckoutChecks {
         System.out.println("Dispatch success: " + dispatched);
         System.out.println("Final order status: " + result.order().status());
 
+    }
+
+    static void online(TransactionManager tx,long admin,boolean success) throws Exception {
+        var buyer = buyer(tx);
+        var sku = sku(tx,2);
+        new CartService(tx,new CatalogService(tx)).addItem(buyer.id(),sku.variant(),1);
+        var service = new CheckoutService(tx);
+        var draft = new CheckoutRequest(buyer.address(),"Test Buyer","0901234567","",UUID.randomUUID(),null,PaymentMethod.VNPAY);
+        var review = service.preview(buyer.id(),draft);
+        var req = new CheckoutRequest(draft.addressId(),draft.recipientName(),draft.recipientPhone(),"",
+                draft.requestKey(),review.hash(),PaymentMethod.VNPAY);
+        var sent = new java.util.concurrent.atomic.AtomicInteger();
+        java.util.function.BiConsumer<String,Order> notify = (email,order) -> {
+            assertTrue(email.endsWith("@example.invalid"));
+            assertEquals(order.id(),service.receipt(buyer.id(),order.id()).order().id());
+            sent.incrementAndGet();
+        };
+        long id = service.place(buyer.id(),req,notify);
+        assertEquals(id,service.place(buyer.id(),req,notify));
+        assertEquals(1,sent.get());
+        var orders = new OrderService(new OrderDAO(),new OrderItemDAO(),new OrderStatusHistoryDAO(),
+                new ShipmentDAO(),new InventoryService(new InventoryItemDAO(),tx),tx);
+        assertThrows(ConflictException.class,()->orders.transition(id,OrderStatus.CONFIRMED,admin,"test"));
+        var payment = service.receipt(buyer.id(),id).payment();
+        var gateway = new com.fashionstore.integration.VnPay(Map.of("VNP_TMN_CODE","TEST0001",
+                "VNP_HASH_SECRET","fixture","VNP_RETURN_URL","https://example.invalid/payment/vnpay/return"));
+        assertTrue(gateway.url(payment,"127.0.0.1").contains("vnp_Amount=10000000"));
+        var ipn = new VnPayService(tx,gateway);
+        var params = new TreeMap<String,String>();
+        params.put("vnp_TmnCode","TEST0001");
+        params.put("vnp_TxnRef",payment.transactionReference());
+        params.put("vnp_TransactionNo","1234567");
+        params.put("vnp_ResponseCode",success?"00":"24");
+        params.put("vnp_TransactionStatus",success?"00":"02");
+        params.put("vnp_Amount","1");
+        assertEquals("97",ipn.notifyPayment(params));
+        sign(params);
+        assertEquals("04",ipn.notifyPayment(params));
+        params.put("vnp_Amount","10000000");
+        sign(params);
+        assertEquals(id,ipn.returnedOrder(params));
+        assertEquals(PaymentStatus.PENDING,orders.get(id).payment().status());
+        assertEquals("00",ipn.notifyPayment(params));
+        assertEquals("02",ipn.notifyPayment(params));
+        assertEquals(success?PaymentStatus.PAID:PaymentStatus.CANCELLED,orders.get(id).payment().status());
+        assertEquals(success?1:0,count(tx,"SELECT reserved FROM inventory_items WHERE variant_id=?",sku.variant()));
+    }
+
+    private static void sign(TreeMap<String,String> p) throws Exception {
+        p.remove("vnp_SecureHash");
+        var mac=javax.crypto.Mac.getInstance("HmacSHA512");
+        mac.init(new javax.crypto.spec.SecretKeySpec("fixture".getBytes(),"HmacSHA512"));
+        String query=String.join("&",p.entrySet().stream().map(Object::toString).toList());
+        p.put("vnp_SecureHash",HexFormat.of().formatHex(mac.doFinal(query.getBytes())));
     }
 }

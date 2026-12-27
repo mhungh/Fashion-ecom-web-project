@@ -1,0 +1,19 @@
+<%@ page pageEncoding="UTF-8" %>
+<%-- Đầu trang và menu chung của khu vực quản trị. adminPage là mục đang mở. AuthorizationFilter mới là nơi chặn quyền. --%>
+<a class="skip-link" href="#admin-main">Bỏ qua menu</a>
+<header class="admin-bar">
+  <a class="brand" href="<c:url value='/api/admin/home'/>">MỘC <span>Quản trị</span></a>
+  <div class="admin-user"><span class="role-tag"><c:choose><c:when test="${staffRole eq 'ADMIN'}">Quản trị viên</c:when><c:when test="${staffRole eq 'SALES_STAFF'}">Bán hàng</c:when><c:otherwise>Nhân viên kho</c:otherwise></c:choose></span>
+    <a href="<c:url value='/store/catalog'/>">Xem cửa hàng</a><a href="<c:url value='/auth/change-password'/>">Đổi mật khẩu</a>
+    <form method="post" action="<c:url value='/auth/logout'/>"><input type="hidden" name="view" value="1"><input type="hidden" name="csrfToken" value="<c:out value='${csrfToken}'/>"><button class="link-button" type="submit">Đăng xuất</button></form></div>
+</header>
+<nav class="admin-tabs" aria-label="Chức năng quản trị">
+  <a href="<c:url value='/api/admin/home'/>" <c:if test="${adminPage eq 'home'}">aria-current="page"</c:if>>Tổng quan</a>
+  <c:if test="${staffRole ne 'INVENTORY_STAFF'}"><a href="<c:url value='/api/admin/orders/view'/>" <c:if test="${adminPage eq 'orders'}">aria-current="page"</c:if>>Đơn hàng</a></c:if>
+  <a href="<c:url value='/api/admin/shipments/view'/>" <c:if test="${adminPage eq 'shipments'}">aria-current="page"</c:if>>Vận chuyển</a>
+  <c:if test="${staffRole ne 'SALES_STAFF'}"><a href="<c:url value='/api/admin/inventory/view'/>" <c:if test="${adminPage eq 'inventory'}">aria-current="page"</c:if>>Tồn kho</a></c:if>
+  <c:if test="${staffRole ne 'INVENTORY_STAFF'}"><a href="<c:url value='/api/admin/payments'/>" <c:if test="${adminPage eq 'payments'}">aria-current="page"</c:if>>Thu COD</a></c:if>
+  <c:if test="${staffRole eq 'ADMIN'}"><a href="<c:url value='/api/admin/catalog/view'/>" <c:if test="${adminPage eq 'catalog'}">aria-current="page"</c:if>>Sản phẩm</a></c:if>
+  <c:if test="${staffRole eq 'ADMIN'}"><a href="<c:url value='/api/admin/coupons'/>" <c:if test="${adminPage eq 'coupons'}">aria-current="page"</c:if>>Mã giảm giá</a></c:if>
+  <c:if test="${staffRole eq 'ADMIN'}"><a href="<c:url value='/api/admin/accounts/view'/>" <c:if test="${adminPage eq 'accounts'}">aria-current="page"</c:if>>Tài khoản</a></c:if>
+</nav>

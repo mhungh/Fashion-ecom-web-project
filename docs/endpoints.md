@@ -15,6 +15,7 @@ Các đường dẫn bên dưới là mapping servlet hiện có, tương đối
 | /api/admin/inventory/view | GET | ADMIN, INVENTORY_STAFF |
 | /api/admin/orders | GET, POST | ADMIN, SALES_STAFF |
 | /api/admin/shipments | GET, POST | ADMIN, SALES_STAFF, INVENTORY_STAFF |
+| /api/admin/shipments/view | GET, tùy chọn id | ADMIN, SALES_STAFF, INVENTORY_STAFF, JSP |
 | /api/admin/customers | GET, POST | ADMIN |
 | /api/admin/staff | GET, POST | ADMIN |
 

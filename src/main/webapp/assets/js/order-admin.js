@@ -63,6 +63,17 @@ async function requestJson(url, csrf, body, fetcher = fetch) {
   }
   return data;
 }
+// Câu gợi ý cho nhân viên biết bước kế tiếp nằm ở đâu.
+function nextHint({order, shipment, payment}) {
+  if (order.status === 'PENDING') return payment && payment.method === 'VNPAY' && payment.status !== 'PAID'
+    ? 'Đơn VNPay chưa thanh toán nên chưa xác nhận được.' : 'Kiểm tra hàng và địa chỉ rồi xác nhận đơn.';
+  if (order.status === 'CONFIRMED') return 'Bắt đầu chuẩn bị khi kho đã sẵn sàng soạn hàng.';
+  if (order.status === 'PROCESSING') return shipment ? 'Xuất kho ở khung Vận chuyển khi đã giao hàng cho đơn vị vận chuyển.' : 'Tạo vận đơn ở khung Vận chuyển.';
+  if (order.status === 'SHIPPED') return shipment && shipment.status === 'FAILED'
+    ? 'Giao thất bại. Liên hệ khách rồi giao lại ở khung Vận chuyển.' : 'Cập nhật kết quả giao hàng ở khung Vận chuyển.';
+  if (order.status === 'DELIVERED') return canCollect({order, payment}) ? 'Đã giao xong. Còn ghi nhận tiền COD ở khung Thanh toán.' : 'Đơn đã hoàn tất.';
+  return 'Đơn đã hủy.';
+}
 function canCollect(detail) {
   return detail.order.status === 'DELIVERED' && detail.payment
     && detail.payment.method === 'COD' && detail.payment.status === 'PENDING'
@@ -74,9 +85,12 @@ function initAdmin(root) {
   const listApi = config.orders;
   const el = id => document.getElementById(id);
   const $detail = el('record-detail');
+  const $list = el('order-list');
   const $status = el('status-filter');
   const $search = el('text-filter');
   const $notice = el('operation-message');
+  // Mã đơn chứa UUID dài, danh sách chỉ cần phần đầu. Mã đầy đủ có trong chi tiết và khi rê chuột.
+  const shortCode = value => String(value).length > 13 ? String(value).slice(0, 12) + '…' : String(value);
   let rows = [], currentId = null, busy = false, listLoaded = false;
   const api = (url, body) => requestJson(url, config.csrf, body);
   const fmtMoney = value => value == null ? '—' : new Intl.NumberFormat('vi-VN', {
@@ -87,7 +101,7 @@ function initAdmin(root) {
     // Jackson JavaTimeModule can emit epoch seconds or ISO-8601.
     const date = new Date(typeof value === 'number' ? value * 1000 : value);
     return Number.isNaN(date.getTime()) ? String(value)
-      : date.toLocaleString('vi-VN', {timeZone: 'Asia/Ho_Chi_Minh'});
+      : date.toLocaleString('vi-VN', {timeZone: 'Asia/Ho_Chi_Minh', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit'});
   };
   // All server-controlled strings are inserted via textContent, never innerHTML.
   const node = (tag, text, cls) => {
@@ -139,15 +153,15 @@ function initAdmin(root) {
   }
   function makeTable(headers, values) {
     const wrap = node('div', null, 'scroll-table');
-    const table = node('table', null, 'account-table order-table');
+    const table = node('table', null, 'account-table order-table stack-table');
     const hr = node('tr');
     headers.forEach(label => hr.append(node('th', label)));
     const head = node('thead'); head.append(hr); table.append(head);
     const body = node('tbody');
     values.forEach(cells => {
       const row = node('tr');
-      cells.forEach(value => {
-        const cell = node('td');
+      cells.forEach((value, i) => {
+        const cell = node('td'); if (headers[i]) cell.dataset.label = headers[i];
         if (value instanceof Node) cell.append(value); else cell.textContent = value == null ? '—' : String(value);
         row.append(cell);
       });
@@ -177,12 +191,12 @@ function initAdmin(root) {
     const body = el('list-body'); body.replaceChildren();
     filtered.forEach(row => {
       const code = node('div');
-      code.append(node('strong', row.orderNumber, 'order-code'),
-        node('small', 'ID #' + row.id, 'order-subtle order-block'));
+      const number = node('strong', '#' + row.id, 'order-code'); number.title = row.orderNumber;
+      code.append(number, node('small', shortCode(row.orderNumber), 'order-subtle order-block'));
       const cells = [code, row.recipientName, fmtMoney(row.total), badge(row.status, labels), fmtDate(row.createdAt)];
       cells.push(btn('Chi tiết', () => run(async () => { await openRecord(row.id); notice(''); })));
       const tr = node('tr');
-      cells.forEach(value => { const td = node('td'); if (value instanceof Node) td.append(value); else td.textContent = value ?? '—'; tr.append(td); });
+      cells.forEach((value, i) => { const td = node('td'); if (headers[i]) td.dataset.label = headers[i]; if (value instanceof Node) td.append(value); else td.textContent = value ?? '—'; tr.append(td); });
       body.append(tr);
     });
     if (!filtered.length) {
@@ -199,7 +213,7 @@ function initAdmin(root) {
   }
   function clearDetail() {
     currentId = null;
-    $detail.hidden = true;
+    $detail.hidden = true; $list.hidden = false;
     $detail.replaceChildren();
   }
   async function openRecord(value) {
@@ -209,9 +223,10 @@ function initAdmin(root) {
     if (!data || (!data.order)) throw new Error('Định dạng chi tiết không hợp lệ.');
     currentId = id;
     renderOrder(data);
-    $detail.hidden = false;
+    $detail.hidden = false; $list.hidden = true;
+    window.history.replaceState(null, '', '?id=' + id);
     $detail.focus({preventScroll:true});
-    $detail.scrollIntoView({block:'start'});
+    window.scrollTo(0,0);
   }
   async function afterWrite(url, body, label, selectId) {
     // Never infer success from a click. Only the API response confirms the mutation.
@@ -228,17 +243,16 @@ function initAdmin(root) {
       await loadList();
       if (id != null) await openRecord(id);
       notice(label, 'success');
-      $detail.prepend(node('p',label,'message success'));
     } catch (_) {
       notice(label + ' API đã xác nhận thành công. Chưa tải lại được dữ liệu; dùng Làm mới hoặc tra cứu ID.', 'success');
       clearDetail();
     }
   }
   function transitionForm(parent, targets, names, submit) {
-    if (!targets.length) { parent.append(node('p','Không có chuyển trạng thái tiếp theo tại đây.','order-subtle')); return; }
+    if (!targets.length) { parent.append(node('p','Không còn thao tác nào ở bước này.','order-subtle')); return; }
     const form = node('form', null, 'order-command');
-    const label = node('label', 'Ghi chú / lý do (không bắt buộc)');
-    const reason = node('textarea'); reason.maxLength = 500; reason.rows = 2; label.append(reason); form.append(label);
+    const label = node('label', 'Ghi chú (không bắt buộc)');
+    const reason = node('textarea'); reason.maxLength = 500; reason.rows = 1; label.append(reason); form.append(label);
     const actions = node('div', null, 'order-actions');
     targets.forEach(target => {
       const text = names[target] || target;
@@ -278,12 +292,20 @@ function initAdmin(root) {
         'Đã cập nhật vận đơn.', orderId));
     return p;
   }
+  function orderSteps(status) {
+    if (status === 'CANCELLED') return badge(status, ORDER_LABELS);
+    const flow = ['PENDING','CONFIRMED','PROCESSING','SHIPPED','DELIVERED'], at = flow.indexOf(status);
+    const list = node('ol', null, 'order-steps');
+    flow.forEach((key, i) => { const li = node('li', ORDER_LABELS[key], i <= at ? 'done' : ''); if (i === at) li.setAttribute('aria-current','step'); list.append(li); });
+    return list;
+  }
   function renderOrder(detail) {
     const o = detail.order, s = detail.shipment, p = detail.payment;
     const header = panel('Đơn #' + o.id);
-    header.append(node('p',o.orderNumber,'order-code'),badge(o.status,ORDER_LABELS),
+    header.append(node('p',o.orderNumber,'order-subtle'),orderSteps(o.status),
       info([['Khách hàng','#'+o.customerId],['Ngày đặt',fmtDate(o.createdAt)],['Cập nhật',fmtDate(o.updatedAt)]]));
-    transitionForm(header, orderTargets(detail), ORDER_ACTION, (target,reason) =>
+    header.append(node('p', nextHint(detail), 'order-hint'));
+    if (orderTargets(detail).length) transitionForm(header, orderTargets(detail), ORDER_ACTION, (target,reason) =>
       afterWrite(config.orders,{orderId:positiveId(o.id),target,reason},'Đã cập nhật đơn hàng.',o.id));
     const items = panel('Sản phẩm');
     items.append(makeTable(['Sản phẩm','SKU / màu / cỡ','SL','Đơn giá','Thành tiền'],
@@ -297,8 +319,8 @@ function initAdmin(root) {
       payment.append(info([['Phương thức',p.method],['Trạng thái',badge(p.status,PAYMENT_LABELS)],['Số tiền',fmtMoney(p.amount)],
         ['Mã thanh toán',p.transactionReference],['Thời điểm thu',fmtDate(p.collectedAt)]]));
       if (canCollect(detail)) payment.append(link(scopedUrl(config.payment,'orderId',o.id),'Xác minh và ghi nhận thu COD','button-link'));
-      else payment.append(node('p','Chỉ ghi nhận COD sau khi giao hàng và kiểm chứng thực nhận.','order-subtle'));
-    } else payment.append(node('p','Chưa có payment chính.','order-subtle'));
+      else if (p.method === 'COD' && p.status === 'PENDING') payment.append(node('p','Ghi nhận tiền COD sau khi giao hàng xong.','order-subtle'));
+    } else payment.append(node('p','Chưa có thông tin thanh toán.','order-subtle'));
     const shipment = renderShipmentPanel(s,o.id);
     if (!s && o.status === 'PROCESSING') shipment.append(shipmentCreateForm(o.id));
     const history = panel('Lịch sử trạng thái đơn');
@@ -309,10 +331,16 @@ function initAdmin(root) {
         badge(h.toStatus,ORDER_LABELS),h.changedByStaffId == null ? 'Hệ thống' : '#'+h.changedByStaffId,h.reason])));
     const grid = node('div',null,'order-detail-grid');
     const left = node('div',null,'order-stack'); left.append(header,items,history);
-    const right = node('aside',null,'order-stack'); right.append(contact,payment,shipment);
-    grid.append(left,right); $detail.replaceChildren(grid);
+    // Khung có việc cần làm được đưa lên đầu để không phải cuộn trang.
+    const shipFirst = ['PROCESSING','SHIPPED'].includes(o.status); if (shipFirst) shipment.classList.add('next-panel');
+    const right = node('aside',null,'order-stack'); right.append(...(shipFirst ? [shipment,contact,payment] : [contact,payment,shipment]));
+    grid.append(left,right);
+    const back = node('div',null,'back-row');
+    back.append(btn('← Danh sách đơn', () => { clearDetail(); window.history.replaceState(null, '', location.pathname); $search.focus({preventScroll:true}); window.scrollTo(0,0); }));
+    $detail.replaceChildren(back,grid);
   }
   Object.entries(labels).forEach(([key, text]) => { const opt = node('option', text); opt.value = key; $status.append(opt); });
+  const wanted = new URLSearchParams(window.location.search).get('status'); if (wanted in labels) $status.value = wanted;
   $status.addEventListener('change',renderList); $search.addEventListener('input',renderList);
   el('refresh-orders').addEventListener('click', () => run(async () => {
     const id = currentId;
@@ -333,5 +361,5 @@ if (typeof document !== 'undefined') {
   const root = document.getElementById('order-admin'); if (root) initAdmin(root);
 }
 if (typeof module !== 'undefined' && module.exports) {
-  module.exports = {orderTargets,shipmentTargets,positiveId,requestJson,canCollect};
+  module.exports = {orderTargets,shipmentTargets,positiveId,requestJson,canCollect,nextHint};
 }
