@@ -46,9 +46,9 @@ public final class CsrfFilter implements Filter {
             // Từ chối yêu cầu bằng HTTP 403.
             out.setStatus(HttpServletResponse.SC_FORBIDDEN);
             // Chọn kiểu phản hồi JSON.
-            out.setContentType("application/json");
+            out.setContentType("application/json;charset=UTF-8");
             // Báo lỗi mà không đưa mã CSRF vào phản hồi.
-            out.getWriter().write("{\"error\":\"CSRF validation failed\"}");
+            out.getWriter().write("{\"error\":\"Phiên làm việc không hợp lệ, hãy tải lại trang\"}");
             // Dừng trước khi dữ liệu có thể bị thay đổi.
             return;
         }

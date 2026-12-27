@@ -28,7 +28,7 @@ public class AdminCustomerServlet extends HttpServlet {
         response.setHeader("Cache-Control", "no-store");
         SessionUser admin = AdminApiSupport.actor(request);
         if (admin.role() != StaffRole.ADMIN) {
-            ServletSupport.text(response, 403, "Admin permission required");
+            ServletSupport.text(response, 403, "Cần quyền quản trị viên");
             return;
         }
         try {
@@ -45,9 +45,9 @@ public class AdminCustomerServlet extends HttpServlet {
             }).toList();
             AdminApiSupport.json(response, customers);
         } catch (SecurityException e) {
-            ServletSupport.text(response, 403, "Admin permission required");
+            ServletSupport.text(response, 403, "Cần quyền quản trị viên");
         } catch (IllegalArgumentException e) {
-            ServletSupport.text(response, 400, "Invalid pagination");
+            ServletSupport.text(response, 400, "Số trang không hợp lệ");
         }
     }
 
@@ -57,7 +57,7 @@ public class AdminCustomerServlet extends HttpServlet {
         Object principal = request.getAttribute(SessionUser.SESSION_KEY);
 
         if (!(principal instanceof SessionUser admin) || admin.role() != StaffRole.ADMIN) {
-            ServletSupport.text(response, 403, "Admin permission required");
+            ServletSupport.text(response, 403, "Cần quyền quản trị viên");
             return;
         }
 
@@ -75,12 +75,12 @@ public class AdminCustomerServlet extends HttpServlet {
             } else if ("deactivate".equals(action)) {
                 customerService.setActive(admin.userId(), customerId, false);
             } else {
-                throw new IllegalArgumentException("Invalid action");
+                throw new IllegalArgumentException("Thao tác không hợp lệ");
             }
 
             ServletSupport.text(response, 200, "Customer status updated");
         } catch (SecurityException e) {
-            ServletSupport.text(response, 403, "Admin permission required");
+            ServletSupport.text(response, 403, "Cần quyền quản trị viên");
         } catch (IllegalArgumentException e) {
             ServletSupport.text(response, 400, e.getMessage());
         }

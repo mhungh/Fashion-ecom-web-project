@@ -122,4 +122,32 @@ public final class OrderDAO {
                 // Kết thúc bằng thời điểm sửa gần nhất.
                 rs.getObject("updated_at", OffsetDateTime.class));
     }
+
+    // Tìm đơn cho trang quản trị, trả một trang kèm tổng số đơn khớp.
+    public com.fashionstore.dto.PageResult<Order> search(Connection c, com.fashionstore.dto.OrderFilter filter,
+                                                         int page, int size) throws SQLException {
+        SearchSql sql = new SearchSql();
+        if (filter.status() != null) sql.and("status=?", filter.status().name());
+        String word = filter.keyword() == null ? "" : filter.keyword().strip();
+        Long id = SearchSql.asId(word);
+        if (id != null) sql.and("id=? OR strpos(recipient_phone,?)>0", id, word);
+        else if (!word.isEmpty())
+            sql.and("strpos(lower(concat_ws(' ',order_number,recipient_name,recipient_phone)),lower(?))>0", word);
+        if (filter.todo() != null) switch (filter.todo()) {
+            case NO_SHIPMENT -> sql.and("status='PROCESSING' AND NOT EXISTS (SELECT 1 FROM shipments s WHERE s.order_id=orders.id)");
+            case COD_UNPAID -> sql.and("status='DELIVERED' AND EXISTS (SELECT 1 FROM payments p "
+                    + "WHERE p.id=orders.payment_id AND p.method='COD' AND p.status='PENDING')");
+        }
+        long total = sql.count(c, "orders");
+        int current = com.fashionstore.dto.PageResult.clamp(page, total, size);
+        try (PreparedStatement ps = c.prepareStatement("SELECT " + COLUMNS + " FROM orders" + sql.where()
+                + " ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?")) {
+            sql.bind(ps, size, (long) (current - 1) * size);
+            try (ResultSet rs = ps.executeQuery()) {
+                List<Order> result = new ArrayList<>();
+                while (rs.next()) result.add(map(rs));
+                return new com.fashionstore.dto.PageResult<>(result, total, current, size);
+            }
+        }
+    }
 }

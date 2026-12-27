@@ -32,12 +32,14 @@ public final class AdminInventoryServlet extends HttpServlet {
     // POST xử lý yêu cầu thay đổi dữ liệu sau các bước kiểm tra của filter.
     @Override protected void doPost(HttpServletRequest req, HttpServletResponse resp) throws IOException {
         // Yêu cầu có nhân viên đã được filter xác minh.
-        AdminApiSupport.actor(req);
+        var actor = AdminApiSupport.actor(req);
         // Jackson đọc dữ liệu gửi lên và tạo đối tượng Adjustment.
         Adjustment body = AdminApiSupport.body(req, Adjustment.class);
         // Cộng delta vào tồn của biến thể rồi trả số lượng mới cho trình duyệt.
-        AdminApiSupport.json(resp, service.adjust(body.requestId(), body.variantId(), body.delta()));
+        AdminApiSupport.json(resp, service.adjust(body.requestId(), body.variantId(), body.delta(),
+                // Người chỉnh lấy từ phiên đăng nhập, không lấy từ dữ liệu gửi lên.
+                actor.staffId(), body.reason()));
     }
     // requestId chống xử lý lặp khi gửi lại. variantId chọn dòng kho, delta là mức tăng hoặc giảm chứ không phải số cuối.
-    public record Adjustment(UUID requestId, long variantId, int delta) {}
+    public record Adjustment(UUID requestId, long variantId, int delta, String reason) {}
 }

@@ -13,9 +13,9 @@ Các đường dẫn bên dưới là mapping servlet hiện có, tương đối
 | /customer/cart | GET, POST | Customer; active; GET JSP (format=text giữ client cũ); POST add/update/remove/clear, CSRF |
 | /api/admin/inventory | GET, POST | ADMIN, INVENTORY_STAFF |
 | /api/admin/inventory/view | GET | ADMIN, INVENTORY_STAFF |
-| /api/admin/orders | GET, POST | ADMIN, SALES_STAFF |
+| /api/admin/orders | GET (id; limit; hoặc page, q, status, todo), POST | ADMIN, SALES_STAFF |
 | /api/admin/shipments | GET, POST | ADMIN, SALES_STAFF, INVENTORY_STAFF |
-| /api/admin/shipments/view | GET, tùy chọn id | ADMIN, SALES_STAFF, INVENTORY_STAFF, JSP |
+| /api/admin/shipments/view | GET, tùy chọn id, q, status, page | ADMIN, SALES_STAFF, INVENTORY_STAFF, JSP |
 | /api/admin/customers | GET, POST | ADMIN |
 | /api/admin/staff | GET, POST | ADMIN |
 
@@ -28,7 +28,7 @@ Admin: AuthenticationFilter kiểm tra lại active/role thông qua DB, Authoriz
 | /store/product?id=… | GET | Công khai; form thêm cart chỉ Customer |
 | /api/admin/catalog/view | GET | ADMIN, JSP |
 | /api/admin/categories | GET, POST | ADMIN |
-| /api/admin/products | GET id/page/size, POST | ADMIN |
+| /api/admin/products | GET id/page/size, thêm q để tìm kiếm, POST | ADMIN |
 | /api/admin/variants | GET productId, POST | ADMIN |
 | /api/admin/product-images | GET productId, POST save/delete | ADMIN |
 

@@ -52,7 +52,7 @@ public class AdminStaffServlet extends HttpServlet {
                 case "updateRole" -> staffService.updateRole(adminId, staffId, readRole(request));
                 case "activate" -> staffService.setActive(adminId, staffId, true);
                 case "deactivate" -> staffService.setActive(adminId, staffId, false);
-                default -> throw new ValidationException("Invalid action");
+                default -> throw new ValidationException("Thao tác không hợp lệ");
             }
             return staffId;
         });
@@ -70,7 +70,7 @@ public class AdminStaffServlet extends HttpServlet {
         try {
             return work.get();
         } catch (SecurityException e) {
-            throw new ForbiddenException("Admin permission required");
+            throw new ForbiddenException("Cần quyền quản trị viên");
         } catch (IllegalArgumentException e) {
             throw new ValidationException(e.getMessage());
         }
@@ -80,7 +80,7 @@ public class AdminStaffServlet extends HttpServlet {
         String role = request.getParameter("role");
 
         if (role == null) {
-            throw new IllegalArgumentException("Role is required");
+            throw new IllegalArgumentException("Cần chọn vai trò");
         }
 
         return StaffRole.valueOf(role);

@@ -25,7 +25,7 @@ public final class AdminPaymentServlet extends HttpServlet {
     @Override protected void doPost(HttpServletRequest r,HttpServletResponse w)throws IOException,ServletException{
         var actor=AdminApiSupport.actor(r);
         try{
-            if(!"collect".equals(r.getParameter("action")))throw new IllegalArgumentException("Invalid action");
+            if(!"collect".equals(r.getParameter("action")))throw new IllegalArgumentException("Thao tác không hợp lệ");
             long id=ServletSupport.positiveLong(r,"orderId");
             service.recordCodCollected(id,actor.staffId());
             ServletSupport.redirect(r,w,"/api/admin/payments?orderId="+id);
@@ -35,7 +35,12 @@ public final class AdminPaymentServlet extends HttpServlet {
     private void render(HttpServletRequest r,HttpServletResponse w,int status,String error)throws IOException,ServletException{
         w.setStatus(status);w.setHeader("Cache-Control","no-store");
         r.setAttribute("error",error);r.setAttribute("csrfToken",AuthServletSupport.getCsrfToken(r));
-        r.setAttribute("vnZone",java.time.ZoneId.of("Asia/Ho_Chi_Minh"));r.setAttribute("dateFormat",java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm"));
+        AdminApiSupport.dates(r);r.setAttribute("waiting",service.waitingCod(page(r),20));
         r.getRequestDispatcher("/WEB-INF/views/admin/commerce/payment.jsp").forward(r,w);
+    }
+    // Trang sai định dạng thì về trang đầu, vì hàm này cũng chạy khi đang hiển thị lỗi khác.
+    private int page(HttpServletRequest r){
+        String raw=r.getParameter("page");
+        return raw!=null&&raw.matches("[1-9][0-9]{0,3}")?Integer.parseInt(raw):1;
     }
 }

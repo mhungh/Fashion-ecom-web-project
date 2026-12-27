@@ -42,7 +42,7 @@ final class CheckoutChecks {
         long product = products.saveProduct(null, category, "Checkout " + unique(), "Fixture", true);
         String code = "SKU-" + unique();
         long variant = products.saveVariant(null, product, code, "Blue L", "L", "Blue", PRICE, true);
-        new InventoryService(new InventoryItemDAO(), tx).adjust(UUID.randomUUID(), variant, onHand);
+        new InventoryService(new InventoryItemDAO(), tx).adjust(UUID.randomUUID(), variant, onHand, null, null);
         return new SKU(product, variant, code);
     }
 

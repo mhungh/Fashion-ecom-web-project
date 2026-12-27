@@ -45,7 +45,7 @@ public final class AdminShipmentServlet extends HttpServlet {
                     // Ghi nhận đúng nhân viên từ phiên và lý do được gửi lên.
                     actor.staffId(), body.reason());
             // Từ chối thao tác ngoài create và transition.
-            default -> throw new ValidationException("Unknown shipment action");
+            default -> throw new ValidationException("Thao tác vận đơn không hợp lệ");
         };
         // Trả vận đơn sau khi giao dịch hoàn tất.
         AdminApiSupport.json(resp, result);

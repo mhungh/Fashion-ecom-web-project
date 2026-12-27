@@ -19,11 +19,12 @@
     <section class="order-panel" id="order-list">
         <div class="order-filters">
             <label>Trạng thái<select id="status-filter"><option value="">Tất cả trạng thái</option></select></label>
-            <label>Tìm trong danh sách<input id="text-filter" type="search" placeholder="Mã đơn, người nhận…"></label>
+            <label>Tìm đơn<input id="text-filter" type="search" maxlength="100" placeholder="Mã đơn, tên, số điện thoại…"></label>
             <form id="id-lookup" class="order-lookup"><label>ID đơn hàng<input name="id" type="number" min="1" step="1" required placeholder="Nhập ID"></label><button class="secondary" type="submit">Tra cứu</button></form>
         </div>
         <p class="order-subtle" id="list-summary" aria-live="polite">Đang tải dữ liệu…</p>
         <div class="scroll-table"><table class="account-table order-table stack-table"><thead id="list-head"></thead><tbody id="list-body"></tbody></table></div>
+        <div class="pager" id="list-pager" hidden><button id="list-prev" type="button" class="secondary">Trước</button><span id="list-page"></span><button id="list-next" type="button" class="secondary">Sau</button></div>
     </section>
     <section id="record-detail" tabindex="-1" class="order-stack" aria-live="polite" aria-label="Chi tiết" hidden></section>
 </div></main>

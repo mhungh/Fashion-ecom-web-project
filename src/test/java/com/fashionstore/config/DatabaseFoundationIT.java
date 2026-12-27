@@ -83,6 +83,7 @@ class DatabaseFoundationIT {
         apply("database/migrations/V009__email_outbox.sql");
         apply("database/migrations/V010__vnpay_sandbox.sql");
         apply("database/migrations/V011__inventory_adjustment_requests.sql");
+        apply("database/migrations/V012__inventory_adjustment_audit.sql");
         initialAdmin=new com.fashionstore.service.StaffService(tx).bootstrapFirstAdmin("bootstrap-"+UUID.randomUUID()+"@example.invalid",PASSWORD);
     }
 
@@ -107,6 +108,11 @@ class DatabaseFoundationIT {
     @Test void createOrderRejectsForeignOrMismatchedLines() throws Exception { new StaffOrderChecks(tx, initialAdmin).createOrderRejectsForeignOrMismatchedLines(); }
     @Test void discountAboveSubtotalRejected() { new StaffOrderChecks(tx, initialAdmin).discountAboveSubtotalRejected(); }
     @Test void shipmentCreationRules() throws Exception { new StaffOrderChecks(tx, initialAdmin).shipmentCreationRules(); }
+    @Test void ordersAreSearchedAndPaged() throws Exception { new StaffOrderChecks(tx, initialAdmin).ordersAreSearchedAndPaged(); }
+    @Test void shipmentsAreSearchedAndPaged() throws Exception { new StaffOrderChecks(tx, initialAdmin).shipmentsAreSearchedAndPaged(); }
+    @Test void codWaitingListEmptiesAfterCollection() throws Exception { new StaffOrderChecks(tx, initialAdmin).codWaitingListEmptiesAfterCollection(); }
+    @Test void adjustmentKeepsStaffAndReason() throws Exception { new StaffOrderChecks(tx, initialAdmin).adjustmentKeepsStaffAndReason(); }
+    @Test void adminProductSearch() throws Exception { new StaffOrderChecks(tx, initialAdmin).adminProductSearch(); }
     @Test void dashboardFollowsOrder() throws Exception { new StaffOrderChecks(tx, initialAdmin).dashboardFollowsOrder(); }
     @Test void failedDeliveryRetryDeductsOnce() throws Exception { new StaffOrderChecks(tx, initialAdmin).failedDeliveryRetryDeductsOnce(); }
     @Test void concurrentDoubleDispatchDeductsOnce() throws Exception { new StaffOrderChecks(tx, initialAdmin).concurrentDoubleDispatchDeductsOnce(); }

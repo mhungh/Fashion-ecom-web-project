@@ -28,7 +28,7 @@ public class StaffService {
         AuthService.validatePassword(password);
 
         if (role == null) {
-            throw new IllegalArgumentException("Staff role is required");
+            throw new IllegalArgumentException("Cần chọn vai trò");
         }
 
         Staff staff = new Staff();
@@ -61,11 +61,11 @@ public class StaffService {
     }
 
     private long insertStaff(Connection c,Staff staff) throws SQLException {
-        if(userDAO.findByEmail(c,staff.getEmail())!=null)throw new IllegalArgumentException("Email already registered");
+        if(userDAO.findByEmail(c,staff.getEmail())!=null)throw new IllegalArgumentException("Email đã được đăng ký");
         long id;
         try { id=userDAO.insert(c,staff); }
         catch(SQLException e) {
-            if("23505".equals(e.getSQLState()))throw new IllegalArgumentException("Email already registered");
+            if("23505".equals(e.getSQLState()))throw new IllegalArgumentException("Email đã được đăng ký");
             throw e;
         }
         staff.setId(id);
@@ -75,7 +75,7 @@ public class StaffService {
 
     public List<Staff> list(long adminId, int limit, int offset) {
         if (limit < 1 || limit > 100 || offset < 0) {
-            throw new IllegalArgumentException("Invalid pagination");
+            throw new IllegalArgumentException("Số trang không hợp lệ");
         }
         return transactionManager.inTransaction(c -> {
             StaffService.requireAdmin(c, adminId);
@@ -90,7 +90,7 @@ public class StaffService {
             Staff staff = staffDAO.findById(c, staffId);
 
             if (staff == null) {
-                throw new IllegalArgumentException("Staff not found");
+                throw new IllegalArgumentException("Không tìm thấy nhân viên");
             }
 
             staff.setPasswordHash(null);
@@ -100,7 +100,7 @@ public class StaffService {
 
     public void updateRole(long adminId, long staffId, StaffRole role) {
         if (role == null || adminId == staffId) {
-            throw new IllegalArgumentException("Invalid role update");
+            throw new IllegalArgumentException("Không đổi được vai trò này");
         }
 
         transactionManager.inTransaction(c -> {
@@ -108,7 +108,7 @@ public class StaffService {
             requireAdmin(c, adminId);
 
             if (!staffDAO.updateRole(c, staffId, role)) {
-                throw new IllegalArgumentException("Staff not found");
+                throw new IllegalArgumentException("Không tìm thấy nhân viên");
             }
 
             return null;
@@ -117,7 +117,7 @@ public class StaffService {
 
     public void setActive(long adminId, long staffId, boolean active) {
         if (adminId == staffId) {
-            throw new IllegalArgumentException("Cannot change your own account status");
+            throw new IllegalArgumentException("Không tự khóa tài khoản của mình được");
         }
 
         transactionManager.inTransaction(c -> {
@@ -125,7 +125,7 @@ public class StaffService {
             requireAdmin(c, adminId);
 
             if (staffDAO.findById(c, staffId) == null) {
-                throw new IllegalArgumentException("Staff not found");
+                throw new IllegalArgumentException("Không tìm thấy nhân viên");
             }
 
             if (!userDAO.updateActive(c, staffId, active)) {
@@ -140,7 +140,7 @@ public class StaffService {
         Staff admin = new StaffDAO().findByIdForShare(c, adminId);
 
         if (admin == null || !admin.isActive() || admin.getRole() != StaffRole.ADMIN) {
-            throw new SecurityException("Admin permission required");
+            throw new SecurityException("Cần quyền quản trị viên");
         }
     }
 }

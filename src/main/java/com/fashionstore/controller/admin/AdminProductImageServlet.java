@@ -20,10 +20,10 @@ public final class AdminProductImageServlet extends HttpServlet {
         AdminApiSupport.actor(r);
         Change b=CatalogHttp.body(AdminApiSupport.JSON.readValue(r.getInputStream(),Change.class));
         if("delete".equals(b.action())){
-            if(b.id()==null)throw new ValidationException("Image ID is required");
+            if(b.id()==null)throw new ValidationException("Thiếu ID ảnh");
             service.deleteImage(b.productId(),b.id()); w.setStatus(204); return;
         }
-        if(!"save".equals(b.action()))throw new ValidationException("Unknown action");
+        if(!"save".equals(b.action()))throw new ValidationException("Thao tác không hợp lệ");
         long id=service.saveImage(b.id(),b.productId(),b.imageUrl(),CatalogHttp.required(b.primary(),"primary"),b.sortOrder());
         w.setStatus(b.id()==null?201:200); AdminApiSupport.json(w,Map.of("id",id));
     }

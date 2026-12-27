@@ -42,7 +42,7 @@ public final class CheckoutService {
     public record Receipt(Order order,List<OrderItem> items,Payment payment){}
     public FormData form(long customerId){return tx.inTransaction(c->{
         Customer user=customers.findById(c,customerId);
-        if(user==null||!user.isActive())throw new ForbiddenException("Inactive customer");
+        if(user==null||!user.isActive())throw new ForbiddenException("Tài khoản khách hàng đã bị khóa");
         return new FormData(user.getFullName(),user.getPhone(),addresses.findByCustomerId(c,customerId));
     });}
     public Review preview(long customerId,CheckoutRequest request){return tx.inTransaction(c->{
@@ -64,17 +64,17 @@ public final class CheckoutService {
 
     private Placement save(long customerId,CheckoutRequest request){
         if(request==null||request.requestKey()==null||request.reviewHash()==null||!request.reviewHash().matches("[0-9a-f]{64}"))
-            throw new ValidationException("Checkout review and request key are required");
+            throw new ValidationException("Cần xem lại đơn trước khi đặt");
         return tx.inTransaction(c->{
             Cart cart=lockCart(c,customerId);
             // Same-customer submissions serialize on the customer/cart lock. Check completed key BEFORE reading cart.
             var completed=requests.find(c,customerId,request.requestKey());
             if(completed!=null){
-                if(!completed.reviewHash().equals(request.reviewHash()))throw new ConflictException("Checkout key was already used for a different review");
+                if(!completed.reviewHash().equals(request.reviewHash()))throw new ConflictException("Yêu cầu đặt hàng này đã dùng cho một đơn khác");
                 return new Placement(completed.orderId(),null,null);
             }
             Review review=review(c,customerId,cart,request,true);
-            if(!review.hash().equals(request.reviewHash()))throw new ConflictException("Cart, address, price or coupon changed; review again");
+            if(!review.hash().equals(request.reviewHash()))throw new ConflictException("Giỏ hàng, địa chỉ, giá hoặc mã giảm giá vừa thay đổi, hãy xem lại");
             var lines=review.lines().stream().map(l->new OrderService.RequestedLine(l.variantId(),l.quantity())).toList();
             long orderId=orderService.createOrder(c,new OrderService.CreateRequest(customerId,review.addressId(),lines),
                 (connection,ignored)->new OrderService.ValidatedOrder(customerId,review.name(),review.phone(),review.shippingAddress(),
@@ -82,40 +82,40 @@ public final class CheckoutService {
             payments.create(c,orderId,request.method());
             coupons.link(c,orderId,review.coupon());
             items.clearCart(c,cart.getId());
-            if(!carts.updateTimestamp(c,cart.getId()))throw new SQLException("Cart missing");
+            if(!carts.updateTimestamp(c,cart.getId()))throw new SQLException("Không tìm thấy giỏ hàng");
             requests.insert(c,customerId,request.requestKey(),orderId,review.hash());
             return new Placement(orderId,orders.findById(c,orderId),customers.findById(c,customerId).getEmail());
         });
     }
     public Receipt receipt(long customer,long orderId){return tx.inTransaction(c->{
         Order order=orders.findById(c,orderId);
-        if(order==null||order.customerId()!=customer)throw new NotFoundException("Order not found");
+        if(order==null||order.customerId()!=customer)throw new NotFoundException("Không tìm thấy đơn hàng");
         return new Receipt(order,orderItems.findByOrder(c,orderId),new PaymentDAO().findByOrder(c,orderId,false));
     });}
     private Cart lockCart(Connection c,long customerId)throws SQLException{
-        if(customerId<=0||!customers.lockActiveCustomer(c,customerId))throw new ForbiddenException("Inactive customer");
+        if(customerId<=0||!customers.lockActiveCustomer(c,customerId))throw new ForbiddenException("Tài khoản khách hàng đã bị khóa");
         carts.insert(c,customerId);
         Cart cart=carts.findByCustomerIdForUpdate(c,customerId);
-        if(cart==null)throw new SQLException("Cart missing");
+        if(cart==null)throw new SQLException("Không tìm thấy giỏ hàng");
         return cart;
     }
     private Review review(Connection c,long customer,Cart cart,CheckoutRequest req,boolean lock)throws SQLException{
-        if(req==null||req.addressId()<=0)throw new ValidationException("Choose a delivery address");
+        if(req==null||req.addressId()<=0)throw new ValidationException("Hãy chọn địa chỉ giao hàng");
         Address a=addresses.findById(c,req.addressId(),customer);
-        if(a==null)throw new NotFoundException("Delivery address not found");
-        String name=AccountValidation.required(req.recipientName(),150,"recipient name");
+        if(a==null)throw new NotFoundException("Không tìm thấy địa chỉ giao hàng");
+        String name=AccountValidation.required(req.recipientName(),150,"Tên người nhận");
         String phone=AccountValidation.phone(req.recipientPhone());
-        if(phone==null)throw new ValidationException("Recipient phone is required");
+        if(phone==null)throw new ValidationException("Cần nhập số điện thoại người nhận");
         String address=AccountValidation.required(java.util.stream.Stream.of(a.getStreet(),a.getWard(),a.getDistrict(),a.getCity()).filter(v->v!=null&&!v.isBlank()).collect(java.util.stream.Collectors.joining(", ")),500,"shipping address");
         Map<Long,Integer> quantities=items.findByCartId(c,cart.getId());
-        if(quantities.isEmpty())throw new ValidationException("Cart is empty");
+        if(quantities.isEmpty())throw new ValidationException("Giỏ hàng đang trống");
         List<OrderService.CanonicalLine> lines=new ArrayList<>();
         BigDecimal subtotal=BigDecimal.ZERO.setScale(2);
         // DAO returns variant_id order; these catalog locks are SHARE, not stock reservations.
         for(var entry:quantities.entrySet()){
             var line=catalog.current(c,entry.getKey(),entry.getValue(),lock);
             InventoryItem inventory=stock.findByVariant(c,line.variantId());
-            if(inventory==null||inventory.available()<line.quantity())throw new ConflictException("Insufficient stock for "+line.sku());
+            if(inventory==null||inventory.available()<line.quantity())throw new ConflictException("Không đủ hàng cho "+line.sku());
             subtotal=subtotal.add(line.unitPrice().multiply(BigDecimal.valueOf(line.quantity())));
             lines.add(line);
         }
@@ -124,10 +124,10 @@ public final class CheckoutService {
         BigDecimal total=Order.calculatePayableAmount(subtotal,coupon.discount(),SHIPPING_FEE);
         CouponService.money(total,true);
         List<OrderService.CanonicalLine> snapshot=List.copyOf(lines);
-        if(req.method()==null) throw new ValidationException("Missing payment method");
+        if(req.method()==null) throw new ValidationException("Cần chọn phương thức thanh toán");
         if(req.method()==PaymentMethod.VNPAY && (total.signum()<=0 || total.precision()-total.scale()>10
                 || total.stripTrailingZeros().scale()>0))
-            throw new ValidationException("VNPay requires a positive whole VND amount within 10 digits");
+            throw new ValidationException("VNPay chỉ nhận số tiền nguyên dương, tối đa 10 chữ số");
         String hash=hash(req.method(),customer,cart.getId(),cart.getUpdatedAt(),req.addressId(),name,phone,address,snapshot,subtotal,coupon,SHIPPING_FEE,total);
         return new Review(req.addressId(),name,phone,address,snapshot,subtotal,coupon,SHIPPING_FEE,total,hash);
     }

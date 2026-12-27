@@ -35,12 +35,12 @@ public final class Inventory {
     public void setItems(List<InventoryItem> items) {
         this.items = List.copyOf(items);
         long uniqueVariants = this.items.stream().map(InventoryItem::variantId).distinct().count();
-        if (uniqueVariants != this.items.size()) throw new IllegalArgumentException("Duplicate variant stock item");
+        if (uniqueVariants != this.items.size()) throw new IllegalArgumentException("Mặt hàng bị trùng trong kho");
     }
 
     public InventoryItem findItem(long variantId) {
         return items.stream().filter(item -> item.variantId() == variantId).findFirst()
-                .orElseThrow(() -> new IllegalArgumentException("Inventory item not found"));
+                .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy mặt hàng trong kho"));
     }
 
     public int available(long variantId) { return findItem(variantId).available(); }

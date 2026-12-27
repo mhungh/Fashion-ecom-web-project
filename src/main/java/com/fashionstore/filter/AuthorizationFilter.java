@@ -27,9 +27,9 @@ public final class AuthorizationFilter implements Filter {
             // Đặt mã 403 cho yêu cầu thiếu quyền.
             out.setStatus(HttpServletResponse.SC_FORBIDDEN);
             // Khai báo định dạng JSON.
-            out.setContentType("application/json");
+            out.setContentType("application/json;charset=UTF-8");
             // Gửi thông báo từ chối cho phía gọi.
-            out.getWriter().write("{\"error\":\"Insufficient staff permission\"}");
+            out.getWriter().write("{\"error\":\"Tài khoản không có quyền dùng chức năng này\"}");
             // Kết thúc ngay để servlet không thực thi.
             return;
         }

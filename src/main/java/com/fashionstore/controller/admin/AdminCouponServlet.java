@@ -48,7 +48,7 @@ public final class AdminCouponServlet extends HttpServlet {
         }
         r.setAttribute("csrfToken",AuthServletSupport.getCsrfToken(r));r.setAttribute("error",error);
         if("1".equals(r.getParameter("saved")))r.setAttribute("notice","Đã lưu mã giảm giá");
-        r.setAttribute("vnZone",VN);r.setAttribute("dateFormat",java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm"));
+        AdminApiSupport.dates(r);
         r.setAttribute("inputFormat",java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss"));
         r.getRequestDispatcher("/WEB-INF/views/admin/commerce/coupons.jsp").forward(r,w);
     }

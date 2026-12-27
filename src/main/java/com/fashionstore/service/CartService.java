@@ -44,7 +44,7 @@ public class CartService {
                 ProductVariant product = catalogAccess.findById(c, entry.getKey());
 
                 if (product == null) {
-                    throw new IllegalStateException("Cart contains an unavailable variant");
+                    throw new IllegalStateException("Giỏ có sản phẩm không còn bán");
                 }
 
                 CartItem item = new CartItem();
@@ -61,7 +61,7 @@ public class CartService {
 
     public void addItem(long customerId, long variantId, int quantity) {
         if (quantity <= 0) {
-            throw new IllegalArgumentException("Invalid quantity");
+            throw new IllegalArgumentException("Số lượng không hợp lệ");
         }
 
         transactionManager.inTransaction(c -> {
@@ -80,7 +80,7 @@ public class CartService {
 
     public void updateQuantity(long customerId, long variantId, int quantity) {
         if (quantity < 0) {
-            throw new IllegalArgumentException("Invalid quantity");
+            throw new IllegalArgumentException("Số lượng không hợp lệ");
         }
 
         if (quantity == 0) {
@@ -93,7 +93,7 @@ public class CartService {
             validateProduct(c, variantId, quantity);
 
             if (!cartItemDAO.updateQuantity(c, cart.getId(), variantId, quantity)) {
-                throw new IllegalArgumentException("Cart item not found");
+                throw new IllegalArgumentException("Không tìm thấy sản phẩm trong giỏ");
             }
 
             touchCart(c, cart.getId());
@@ -126,7 +126,7 @@ public class CartService {
 
     private Cart getOrCreateCart(Connection c, long customerId) throws SQLException {
         if (!customerDAO.lockActiveCustomer(c, customerId)) {
-            throw new IllegalArgumentException("Customer not found or inactive");
+            throw new IllegalArgumentException("Không tìm thấy khách hàng hoặc tài khoản đã khóa");
         }
 
         cartDAO.insert(c, customerId);
@@ -143,13 +143,13 @@ public class CartService {
         ProductVariant product = catalogAccess.findById(c, variantId);
 
         if (product == null || !product.isActive()) {
-            throw new IllegalArgumentException("Product is unavailable");
+            throw new IllegalArgumentException("Sản phẩm không còn bán");
         }
 
         int available = catalogAccess.availableQuantity(c, variantId);
 
         if (quantity <= 0 || quantity > available) {
-            throw new IllegalArgumentException("Insufficient stock");
+            throw new IllegalArgumentException("Không đủ hàng");
         }
     }
 

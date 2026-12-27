@@ -72,7 +72,7 @@ function disable(value){
 async function run(work,done='Đã cập nhật.'){
   if(busy)return;disable(true);message('Đang xử lý…');
   try{await work();message(done);}
-  catch(e){message(e.message+' Kiểm tra trạng thái trước khi thử lại.',true);}
+  catch(e){message(e.message.replace(/\.?$/,'.')+' Kiểm tra trạng thái trước khi thử lại.',true);}
   finally{disable(false);}
 }
 const form=$('staff-create');

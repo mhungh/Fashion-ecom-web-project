@@ -91,6 +91,8 @@ function initAdmin(root) {
   const $notice = el('operation-message');
   // Mã đơn chứa UUID dài, danh sách chỉ cần phần đầu. Mã đầy đủ có trong chi tiết và khi rê chuột.
   const shortCode = value => String(value).length > 13 ? String(value).slice(0, 12) + '…' : String(value);
+  const PAGE_SIZE = 20;
+  let page = 1, total = 0, listRequest = 0, typing;
   let rows = [], currentId = null, busy = false, listLoaded = false;
   const api = (url, body) => requestJson(url, config.csrf, body);
   const fmtMoney = value => value == null ? '—' : new Intl.NumberFormat('vi-VN', {
@@ -101,7 +103,7 @@ function initAdmin(root) {
     // Jackson JavaTimeModule can emit epoch seconds or ISO-8601.
     const date = new Date(typeof value === 'number' ? value * 1000 : value);
     return Number.isNaN(date.getTime()) ? String(value)
-      : date.toLocaleString('vi-VN', {timeZone: 'Asia/Ho_Chi_Minh', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit'});
+      : date.toLocaleString('en-GB', {timeZone: 'Asia/Ho_Chi_Minh', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit'}).replace(',', '');
   };
   // All server-controlled strings are inserted via textContent, never innerHTML.
   const node = (tag, text, cls) => {
@@ -128,7 +130,7 @@ function initAdmin(root) {
   function errorNotice(error, mutation) {
     let message = error.message || 'Không thể kết nối máy chủ.';
     if (mutation && (!error.status || error.status >= 500)) {
-      message += ' Kết quả thao tác có thể chưa rõ; làm mới dữ liệu trước khi gửi lại.';
+      message = message.replace(/\.?$/, '.') + ' Kết quả thao tác có thể chưa rõ; làm mới dữ liệu trước khi gửi lại.';
     }
     notice(message, 'error');
     $notice.scrollIntoView({block:'nearest'});
@@ -148,6 +150,7 @@ function initAdmin(root) {
     finally {
       busy = false;
       enabled.forEach(x => x.disabled = false);
+      updatePager();
       root.removeAttribute('aria-busy');
     }
   }
@@ -181,15 +184,11 @@ function initAdmin(root) {
   function panel(title) {
     const p = node('section', null, 'order-panel'); p.append(node('h2', title)); return p;
   }
-  const fields = (row) => [row.id, row.orderNumber, row.recipientName, row.recipientPhone];
   function renderList() {
-    const keyword = $search.value.trim().toLocaleLowerCase('vi');
-    const filtered = rows.filter(r => (!$status.value || r.status === $status.value)
-      && (!keyword || fields(r).some(v => String(v ?? '').toLocaleLowerCase('vi').includes(keyword))));
     const headers = ['Đơn hàng', 'Người nhận', 'Tổng tiền', 'Trạng thái', 'Ngày đặt', ''];
     const head = node('tr'); headers.forEach(h => head.append(node('th', h))); el('list-head').replaceChildren(head);
     const body = el('list-body'); body.replaceChildren();
-    filtered.forEach(row => {
+    rows.forEach(row => {
       const code = node('div');
       const number = node('strong', '#' + row.id, 'order-code'); number.title = row.orderNumber;
       code.append(number, node('small', shortCode(row.orderNumber), 'order-subtle order-block'));
@@ -199,17 +198,31 @@ function initAdmin(root) {
       cells.forEach((value, i) => { const td = node('td'); if (headers[i]) td.dataset.label = headers[i]; if (value instanceof Node) td.append(value); else td.textContent = value ?? '—'; tr.append(td); });
       body.append(tr);
     });
-    if (!filtered.length) {
+    if (!rows.length) {
       const tr = node('tr'); const td = node('td', 'Không có dữ liệu phù hợp.', 'order-subtle'); td.colSpan = headers.length; tr.append(td); body.append(tr);
     }
-    el('list-summary').textContent = listLoaded
-      ? filtered.length + ' / ' + rows.length + (' đơn gần đây (tối đa 100).')
-      : 'Chưa tải được danh sách.';
+    el('list-summary').textContent = listLoaded ? total + ' đơn' : 'Chưa tải được danh sách.';
+    updatePager();
   }
+  const pages = () => Math.max(1, Math.ceil(total / PAGE_SIZE));
+  function updatePager() {
+    el('list-pager').hidden = !listLoaded || pages() === 1;
+    el('list-page').textContent = 'Trang ' + page + ' / ' + pages();
+    el('list-prev').disabled = page <= 1; el('list-next').disabled = page >= pages();
+  }
+  // Máy chủ lọc và phân trang. Gõ nhanh tạo nhiều yêu cầu, chỉ nhận kết quả của yêu cầu mới nhất.
   async function loadList() {
-    const data = await api(listApi + '?limit=100');
-    if (!Array.isArray(data)) throw new Error('Định dạng danh sách không hợp lệ.');
-    rows = data; listLoaded = true; renderList();
+    const mine = ++listRequest;
+    const [kind, value] = $status.value.split(':');
+    const params = new URLSearchParams({page: String(page), q: $search.value.trim()});
+    if (value) params.set(kind, value); else if (kind) params.set('status', kind);
+    const data = await api(listApi + '?' + params);
+    if (mine !== listRequest) return;
+    if (!data || !Array.isArray(data.rows)) throw new Error('Định dạng danh sách không hợp lệ.');
+    rows = data.rows; total = data.total; page = data.page; listLoaded = true; renderList();
+  }
+  function filterList() {
+    page = 1; loadList().then(() => notice('')).catch(error => errorNotice(error));
   }
   function clearDetail() {
     currentId = null;
@@ -340,8 +353,14 @@ function initAdmin(root) {
     $detail.replaceChildren(back,grid);
   }
   Object.entries(labels).forEach(([key, text]) => { const opt = node('option', text); opt.value = key; $status.append(opt); });
-  const wanted = new URLSearchParams(window.location.search).get('status'); if (wanted in labels) $status.value = wanted;
-  $status.addEventListener('change',renderList); $search.addEventListener('input',renderList);
+  $status.append(new Option('Đang chuẩn bị, chưa có vận đơn', 'todo:NO_SHIPMENT'), new Option('Đã giao, chưa thu COD', 'todo:COD_UNPAID'));
+  const query = new URLSearchParams(window.location.search);
+  const wanted = query.get('todo') ? 'todo:' + query.get('todo') : query.get('status');
+  if ([...$status.options].some(option => option.value === wanted)) $status.value = wanted;
+  $status.addEventListener('change', filterList);
+  $search.addEventListener('input', () => { clearTimeout(typing); typing = setTimeout(filterList, 300); });
+  const turn = step => run(async () => { page += step; await loadList(); notice(''); });
+  el('list-prev').addEventListener('click', () => turn(-1)); el('list-next').addEventListener('click', () => turn(1));
   el('refresh-orders').addEventListener('click', () => run(async () => {
     const id = currentId;
     await loadList(); if (id != null) await openRecord(id); notice('');

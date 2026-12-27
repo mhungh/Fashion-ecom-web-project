@@ -36,20 +36,20 @@ public final class InventoryService {
 
     // delta là mức thay đổi, ví dụ nhập 5 truyền +5, giảm 2 truyền -2.
     // requestId do trình duyệt sinh. Gửi lại cùng mã thì chỉ trả tồn hiện tại, không cộng lần nữa.
-    public InventoryItem adjust(UUID requestId, long variantId, int delta) {
-        if (requestId == null) throw new ValidationException("requestId is required");
+    public InventoryItem adjust(UUID requestId, long variantId, int delta, Long staffId, String reason) {
+        if (requestId == null) throw new ValidationException("Thiếu mã yêu cầu requestId");
         // Kiểm tra mã biến thể trước khi truy cập kho.
         CommonValidation.id(variantId, "variantId");
         // Từ chối yêu cầu không làm thay đổi tồn.
-        if (delta == 0) throw new ValidationException("delta must not be zero");
+        if (delta == 0) throw new ValidationException("Chênh lệch phải khác 0");
         // Ghi mã yêu cầu và cập nhật tồn trong cùng một giao dịch.
         return transactions.inTransaction(c -> {
             InventoryItem item = dao.findByVariant(c, variantId);
-            if (item == null) throw new ConflictException("Inventory item not found");
+            if (item == null) throw new ConflictException("Không tìm thấy mặt hàng trong kho");
             // Mã đã có nghĩa là lần trước đã commit.
-            if (!adjustments.insert(c, requestId, variantId, delta)) {
+            if (!adjustments.insert(c, requestId, variantId, delta, staffId, CommonValidation.reason(reason, null))) {
                 if (!adjustments.matches(c, requestId, variantId, delta))
-                    throw new ConflictException("requestId was already used for a different adjustment");
+                    throw new ConflictException("Mã yêu cầu đã dùng cho một lần điều chỉnh khác");
                 return dao.findByVariant(c, variantId);
             }
             try {
@@ -60,7 +60,7 @@ public final class InventoryService {
             // DAO chỉ ghi nếu tồn mới vẫn đủ cho các đơn đang giữ.
             if (!dao.adjustOnHand(c, variantId, delta))
                 // Không có dòng thỏa điều kiện nên báo xung đột và hoàn tác, kể cả mã yêu cầu.
-                throw new ConflictException("Inventory adjustment conflicts with reserved stock or missing SKU");
+                throw new ConflictException("Tồn mới thấp hơn số đang giữ, hoặc SKU không còn");
             // Trả dòng kho sau điều chỉnh cho giao diện cập nhật.
             return dao.findByVariant(c, variantId);
         });
@@ -88,12 +88,12 @@ public final class InventoryService {
         // Kiểm tra mã biến thể trước khi truy cập kho.
         CommonValidation.id(variantId, "variantId");
         // Số lượng luôn dương. Loại thao tác quyết định cộng hay trừ.
-        if (quantity <= 0) throw new ValidationException("quantity must be positive");
+        if (quantity <= 0) throw new ValidationException("Số lượng phải lớn hơn 0");
         // Nếu tự commit từng lệnh, lỗi ở SKU sau sẽ không hoàn tác được SKU trước.
         CommonValidation.callerTransaction(c, "Inventory mutation");
         try {
             InventoryItem item = dao.findByVariant(c, variantId);
-            if (item == null) throw new ConflictException("Inventory item not found");
+            if (item == null) throw new ConflictException("Không tìm thấy mặt hàng trong kho");
             try {
                 switch (operation) {
                     case RESERVE -> item.reserve(quantity);
@@ -113,7 +113,7 @@ public final class InventoryService {
                 case DEDUCT -> dao.deduct(c, variantId, quantity);
             };
             // Không có dòng được cập nhật. Ném lỗi để giao dịch ngoài rollback.
-            if (!changed) throw new ConflictException("Stock changed or quantity is unavailable");
+            if (!changed) throw new ConflictException("Tồn kho vừa thay đổi hoặc không đủ hàng");
         // Bắt lỗi JDBC riêng với trường hợp thiếu tồn.
         } catch (SQLException e) {
             // Giữ nguyên nguyên nhân SQL để truy tìm lỗi.
@@ -125,4 +125,9 @@ public final class InventoryService {
 
     // Tên sản phẩm, màu, cỡ theo biến thể để nhân viên không phải đoán từ mã SKU.
     public java.util.Map<Long, String> labels() { return transactions.inTransaction(dao::labels); }
+
+    // Ai đã chỉnh tồn, bao nhiêu và vì sao, mới nhất trước.
+    public List<InventoryAdjustmentDAO.Entry> recentAdjustments(int limit) {
+        return transactions.inTransaction(c -> adjustments.recent(c, limit));
+    }
 }

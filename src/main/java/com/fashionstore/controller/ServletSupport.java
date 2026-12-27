@@ -30,12 +30,12 @@ public final class ServletSupport {
             long value = Long.parseLong(request.getParameter(name));
 
             if (value <= 0) {
-                throw new IllegalArgumentException("Invalid " + name);
+                throw new IllegalArgumentException(name + " không hợp lệ");
             }
 
             return value;
         } catch (NumberFormatException e) {
-            throw new IllegalArgumentException("Invalid " + name);
+            throw new IllegalArgumentException(name + " không hợp lệ");
         }
     }
 

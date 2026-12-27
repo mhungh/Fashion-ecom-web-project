@@ -35,6 +35,8 @@ public final class AdminInventoryViewServlet extends HttpServlet {
         request.setAttribute("stock", inventory.list());
         request.setAttribute("labels", inventory.labels());
         request.setAttribute("lowStock", com.fashionstore.dao.StaffDashboardDAO.LOW_STOCK);
+        request.setAttribute("adjustments", inventory.recentAdjustments(30));
+        AdminApiSupport.dates(request);
         // Gắn vai trò, mã CSRF rồi chuyển tiếp nội bộ sang JSP.
         AdminApiSupport.view(request, response, "inventory.jsp");
     }

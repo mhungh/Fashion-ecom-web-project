@@ -12,7 +12,7 @@
 <section class="panel"><h2>Danh mục</h2><div id="category-list" class="record-list"></div>
 <form id="category-form"><input type="hidden" name="id"><label>Tên danh mục<input name="name" maxlength="150" required></label>
 <label class="check"><input type="checkbox" name="active" checked>Hiện trong bộ lọc</label><div class="actions"><button>Lưu danh mục</button><button type="reset" class="secondary">Tạo mới</button></div></form></section>
-<section class="panel"><h2>Sản phẩm</h2><div id="product-list" class="record-list"></div><div class="actions"><button type="button" id="prev" class="secondary">Trước</button><span id="page-number">1</span><button type="button" id="next" class="secondary">Sau</button></div>
+<section class="panel"><h2>Sản phẩm</h2><label>Tìm sản phẩm<input id="product-search" type="search" maxlength="100" placeholder="Tên hoặc SKU…"></label><p class="note" id="product-count" aria-live="polite"></p><div id="product-list" class="record-list"></div><div class="actions"><button type="button" id="prev" class="secondary">Trước</button><span id="page-number">1</span><button type="button" id="next" class="secondary">Sau</button></div>
 <form id="product-form"><input type="hidden" name="id"><label>Danh mục<select name="categoryId" required></select></label>
 <label>Tên sản phẩm<input name="name" maxlength="255" required></label><label>Mô tả<textarea name="description" rows="3" maxlength="10000"></textarea></label>
 <label class="check"><input type="checkbox" name="active">Đang bán (cần ít nhất một biến thể được bán)</label>

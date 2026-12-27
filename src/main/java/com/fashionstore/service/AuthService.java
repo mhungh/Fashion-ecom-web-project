@@ -29,7 +29,7 @@ public class AuthService {
         String normalizedEmail = normalizeEmail(email);
         validatePassword(password);
 
-        String name=AccountValidation.required(fullName,150,"full name");
+        String name=AccountValidation.required(fullName,150,"Họ tên");
         String telephone=AccountValidation.phone(phone);
 
         Customer customer = new Customer();
@@ -41,7 +41,7 @@ public class AuthService {
 
         return transactionManager.inTransaction(c -> {
             if (userDAO.findByEmail(c, normalizedEmail) != null) {
-                throw new IllegalArgumentException("Email already registered");
+                throw new IllegalArgumentException("Email đã được đăng ký");
             }
 
             long id;
@@ -50,7 +50,7 @@ public class AuthService {
                 id = userDAO.insert(c, customer);
             } catch (SQLException e) {
                 if ("23505".equals(e.getSQLState())) {
-                    throw new IllegalArgumentException("Email already registered");
+                    throw new IllegalArgumentException("Email đã được đăng ký");
                 }
                 throw e;
             }
@@ -66,14 +66,14 @@ public class AuthService {
         String normalizedEmail = normalizeEmail(email);
 
         if (password == null || password.length() > 128) {
-            throw new IllegalArgumentException("Invalid email or password");
+            throw new IllegalArgumentException("Email hoặc mật khẩu không đúng");
         }
 
         User user = transactionManager.inTransaction(c -> userDAO.findByEmail(c, normalizedEmail));
 
         boolean passwordMatches=PasswordUtil.verifyPassword(password,user==null?DummyHash.VALUE:user.getPasswordHash());
         if (user == null || !user.isActive() || !passwordMatches) {
-            throw new IllegalArgumentException("Invalid email or password");
+            throw new IllegalArgumentException("Email hoặc mật khẩu không đúng");
         }
 
         user.setPasswordHash(null);
@@ -90,24 +90,24 @@ public class AuthService {
 
     private void changePasswordInternal(long userId,String expectedEmail,String oldPassword,String newPassword) {
         validatePassword(newPassword);
-        if(newPassword.equals(oldPassword))throw new IllegalArgumentException("New password must differ from current password");
+        if(newPassword.equals(oldPassword))throw new IllegalArgumentException("Mật khẩu mới phải khác mật khẩu cũ");
 
         transactionManager.inTransaction(c -> {
             User user = userDAO.findById(c,userId);
 
             if (user == null || user.getId() != userId || !user.isActive() || (expectedEmail!=null && !expectedEmail.equals(normalizeEmail(user.getEmail())))) {
-                throw new IllegalArgumentException("Invalid user");
+                throw new IllegalArgumentException("Tài khoản không hợp lệ");
             }
 
             if (oldPassword == null || oldPassword.length() > 128
                     || !PasswordUtil.verifyPassword(oldPassword, user.getPasswordHash())) {
-                throw new IllegalArgumentException("Incorrect current password");
+                throw new IllegalArgumentException("Mật khẩu hiện tại không đúng");
             }
 
             String newHash = PasswordUtil.hashPassword(newPassword);
 
             if (!userDAO.updatePassword(c, userId, user.getPasswordHash(), newHash)) {
-                throw new IllegalArgumentException("Password or account status changed. Please try again.");
+                throw new IllegalArgumentException("Mật khẩu hoặc trạng thái tài khoản vừa thay đổi, hãy thử lại.");
             }
 
             return null;
@@ -116,13 +116,13 @@ public class AuthService {
 
     static String normalizeEmail(String email) {
         if (email == null) {
-            throw new IllegalArgumentException("Email is required");
+            throw new IllegalArgumentException("Cần nhập email");
         }
 
         String normalized = email.trim().toLowerCase(Locale.ROOT);
 
         if (normalized.length() > 255 || normalized.codePoints().anyMatch(Character::isISOControl) || !normalized.matches("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$")) {
-            throw new IllegalArgumentException("Invalid email");
+            throw new IllegalArgumentException("Email không hợp lệ");
         }
 
         return normalized;
@@ -130,7 +130,7 @@ public class AuthService {
 
     static void validatePassword(String password) {
         if (password == null || password.length() < 15 || password.length() > 128 || password.isBlank()) {
-            throw new IllegalArgumentException("Password must contain 15 to 128 characters");
+            throw new IllegalArgumentException("Mật khẩu phải từ 15 đến 128 ký tự");
         }
     }
 }

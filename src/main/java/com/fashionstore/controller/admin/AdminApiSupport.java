@@ -51,4 +51,16 @@ final class AdminApiSupport {
         // Jackson ghi trực tiếp dữ liệu đã chuyển đổi ra luồng phản hồi.
         JSON.writeValue(response.getOutputStream(), value);
     }
+
+    /** Múi giờ và kiểu ngày dùng chung cho các trang JSP quản trị. */
+    static void dates(HttpServletRequest request) {
+        request.setAttribute("vnZone", java.time.ZoneId.of("Asia/Ho_Chi_Minh"));
+        request.setAttribute("dateFormat", java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm"));
+    }
+
+    /** Tham số lọc để trống thì trả null. Giá trị lạ gây IllegalArgumentException, filter đổi thành 400. */
+    static <E extends Enum<E>> E option(HttpServletRequest request, String name, Class<E> type) {
+        String raw = request.getParameter(name);
+        return raw == null || raw.isBlank() ? null : Enum.valueOf(type, raw);
+    }
 }

@@ -12,7 +12,7 @@ import java.util.*;
 @WebServlet({"/payment/vnpay/ipn","/payment/vnpay/return"})
 public final class VnPayServlet extends HttpServlet {
     private VnPayService service;
-    private static final Map<String,String> MESSAGES = Map.of("00","Confirm Success","01","Order not found",
+    private static final Map<String,String> MESSAGES = Map.of("00","Confirm Success","01","Không tìm thấy đơn hàng",
             "02","Order already confirmed","04","Invalid amount","97","Invalid signature","99","Check transaction");
 
     @Override public void init() throws ServletException {

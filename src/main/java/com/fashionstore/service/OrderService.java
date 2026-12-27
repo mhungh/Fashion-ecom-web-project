@@ -66,7 +66,7 @@ public final class OrderService {
     // Nhân viên yêu cầu chuyển trạng thái. actorId đến từ phiên xác thực.
     public Order transition(long id, OrderStatus target, long actorId, String reason) {
         // Thiếu trạng thái đích thì từ chối trước khi mở giao dịch.
-        if (target == null) throw new ValidationException("target status is required");
+        if (target == null) throw new ValidationException("Thiếu trạng thái cần chuyển tới");
         // Các thay đổi trong khối này phải cùng thành công hoặc cùng hoàn tác.
         return transactions.inTransaction(c -> {
             // true yêu cầu khóa dòng đơn để xử lý lần lượt các yêu cầu đồng thời.
@@ -76,17 +76,17 @@ public final class OrderService {
             if (payment != null && payment.method() == com.fashionstore.enums.PaymentMethod.VNPAY
                     && payment.status() != com.fashionstore.enums.PaymentStatus.PAID
                     && target != OrderStatus.CANCELLED)
-                throw new ConflictException("VNPay payment not confirmed");
+                throw new ConflictException("Đơn VNPay chưa được xác nhận thanh toán");
             if (target == OrderStatus.CANCELLED) return cancel(c, current, actorId, reason);
             OrderStatus from = current.status();
             try {
                 switch (target) {
                     case CONFIRMED -> current.confirm();
                     case PROCESSING -> current.startProcessing();
-                    default -> throw new ConflictException("Order transition is not allowed");
+                    default -> throw new ConflictException("Đơn không chuyển được sang trạng thái này");
                 }
             } catch (IllegalStateException e) {
-                throw new ConflictException("Order transition is not allowed");
+                throw new ConflictException("Đơn không chuyển được sang trạng thái này");
             }
             // Cập nhật đơn và ghi người thực hiện cùng lý do vào lịch sử.
             change(c, current.id(), from, target, actorId, reason);
@@ -105,13 +105,13 @@ public final class OrderService {
         ShipmentStatus shipmentStatus = shipment == null ? null : shipment.status();
         if (shipmentStatus != null && shipmentStatus != ShipmentStatus.PENDING
                 && shipmentStatus != ShipmentStatus.CANCELLED)
-            throw new ConflictException("Order can no longer be cancelled");
+            throw new ConflictException("Đơn không còn hủy được");
         OrderStatus from = current.status();
-        String cancellationReason = CommonValidation.reason(reason, "Staff operation");
+        String cancellationReason = CommonValidation.reason(reason, "Nhân viên cập nhật");
         try {
             current.cancel(cancellationReason);
         } catch (IllegalStateException e) {
-            throw new ConflictException("Order can no longer be cancelled");
+            throw new ConflictException("Đơn không còn hủy được");
         }
         // Hủy khoản đang chờ thu trong cùng giao dịch trước khi trả tồn.
         new PaymentService(transactions).cancelPending(c, current.id());
@@ -122,7 +122,7 @@ public final class OrderService {
         if (shipmentStatus == ShipmentStatus.PENDING) {
             shipment.changeStatus(ShipmentStatus.CANCELLED);
             if (!shipments.transition(c, shipment.id(), ShipmentStatus.PENDING, ShipmentStatus.CANCELLED))
-                throw new ConflictException("Shipment was changed concurrently");
+                throw new ConflictException("Vận đơn vừa được người khác cập nhật, hãy tải lại");
         }
         // Lấy các dòng của đúng đơn đang hủy.
         for (OrderItem item : items.findByOrder(c, current.id()).stream()
@@ -149,13 +149,13 @@ public final class OrderService {
         // Phải có ít nhất một dòng được yêu cầu.
         if (request == null || request.lines() == null || request.lines().isEmpty())
             // Dừng trước khi tạo đơn rỗng.
-            throw new ValidationException("At least one item is required");
+            throw new ValidationException("Đơn cần ít nhất một sản phẩm");
         // Nhận thông tin người nhận, giá và biến thể đã kiểm tra từ checkout.
         ValidatedOrder validated = validator.validate(c, request);
         // So khớp chủ đơn với khách đang đăng nhập.
         if (validated == null || validated.customerId() != request.sessionCustomerId())
             // Từ chối khi dữ liệu đã xác minh thuộc khách khác hoặc bị thiếu.
-            throw new ValidationException("Validated customer does not match the authenticated customer");
+            throw new ValidationException("Khách hàng không khớp phiên đăng nhập");
         // Kiểm tra và gộp các dòng có cùng variantId.
         List<CanonicalLine> lines = aggregateAndValidate(validated.lines());
         // Đối chiếu số lượng sau gộp với những gì khách yêu cầu.
@@ -169,7 +169,7 @@ public final class OrderService {
         // Tổng phải trả bằng tiền hàng trừ giảm giá cộng phí giao.
         BigDecimal total = Order.calculatePayableAmount(subtotal, validated.discount(), validated.shippingFee());
         // Không lưu đơn có số tiền phải trả âm.
-        if (total.signum() < 0) throw new ValidationException("Order total must not be negative");
+        if (total.signum() < 0) throw new ValidationException("Tổng tiền không được âm");
         try {
             // Aggregate first, then reserve in stable SKU order to reduce multi-SKU deadlock risk.
             // Giữ từng SKU trước khi ghi đơn. Một SKU thiếu sẽ làm rollback toàn bộ.
@@ -194,7 +194,7 @@ public final class OrderService {
                         line.color(), line.size(), line.unitPrice(), line.quantity()));
             }
             // Lần đầu chưa có trạng thái trước đó. Checkout tự tạo nên chưa có nhân viên.
-            history.append(c, orderId, null, OrderStatus.PENDING, null, "Created by checkout");
+            history.append(c, orderId, null, OrderStatus.PENDING, null, "Khách đặt hàng");
             // Xếp thư tiếp nhận đơn vào outbox, nếu giao dịch lùi thì thư cũng không tồn tại.
             emails.enqueue(c, orderId, OrderStatus.PENDING);
             // Giao ID cho checkout để gắn COD và coupon trong cùng giao dịch.
@@ -209,7 +209,7 @@ public final class OrderService {
     // Gộp nhiều dòng cùng biến thể thành một dòng trước khi thao tác kho.
     private List<CanonicalLine> aggregateAndValidate(List<CanonicalLine> source) {
         // Kết quả kiểm tra phía máy chủ cũng phải có hàng.
-        if (source == null || source.isEmpty()) throw new ValidationException("Validated items are required");
+        if (source == null || source.isEmpty()) throw new ValidationException("Thiếu dòng hàng đã kiểm tra");
         // Dùng ID biến thể làm khóa vì cùng sản phẩm có thể có nhiều màu và cỡ.
         Map<Long, CanonicalLine> aggregate = new HashMap<>();
         // Xét lần lượt từng dòng đã xác minh.
@@ -219,13 +219,13 @@ public final class OrderService {
             // Nếu khóa chưa có thì thêm dòng. Nếu trùng, a là dòng cũ và b là dòng mới.
             aggregate.merge(line.variantId(), line, (a, b) -> {
                 // Không gộp hai bản ghi cùng ID nhưng khác mô tả hoặc giá.
-                if (!sameSnapshot(a, b)) throw new ValidationException("Conflicting SKU snapshots");
+                if (!sameSnapshot(a, b)) throw new ValidationException("Thông tin SKU không thống nhất");
                 // Tạo dòng mới giữ nguyên các thuộc tính đã đối chiếu.
                 try { return new CanonicalLine(a.variantId(), a.sku(), a.productName(), a.color(), a.size(),
                         // addExact báo lỗi nếu tổng vượt phạm vi int thay vì quay thành số âm.
                         a.unitPrice(), Math.addExact(a.quantity(), b.quantity())); }
                 // Chuyển lỗi tràn số thành thông báo số lượng không hợp lệ.
-                catch (ArithmeticException e) { throw new ValidationException("Quantity is too large"); }
+                catch (ArithmeticException e) { throw new ValidationException("Số lượng quá lớn"); }
             });
         }
         // Lấy các dòng đã gộp ra khỏi bảng tra cứu.
@@ -242,11 +242,11 @@ public final class OrderService {
             // Chặn dòng trống, mã hoặc số lượng không dương.
             if (line == null || line.variantId() <= 0 || line.quantity() <= 0)
                 // Báo cho checkout biết dòng đầu vào không hợp lệ.
-                throw new ValidationException("Invalid requested item");
+                throw new ValidationException("Sản phẩm yêu cầu không hợp lệ");
             // Cộng dồn số lượng theo ID và phát hiện tràn số.
             try { expected.merge(line.variantId(), line.quantity(), Math::addExact); }
             // Không tiếp tục với kết quả vượt giới hạn int.
-            catch (ArithmeticException e) { throw new ValidationException("Quantity is too large"); }
+            catch (ArithmeticException e) { throw new ValidationException("Số lượng quá lớn"); }
         }
         // Bảng actual chứa dữ liệu máy chủ sẽ ghi vào đơn.
         Map<Long, Integer> actual = new HashMap<>();
@@ -255,7 +255,7 @@ public final class OrderService {
         // Map.equals kiểm tra cả tập khóa và giá trị tương ứng.
         if (!expected.equals(actual))
             // Từ chối nếu có hàng thừa, thiếu hoặc sai số lượng.
-            throw new ValidationException("Validated items do not match requested quantities");
+            throw new ValidationException("Số lượng không khớp với yêu cầu");
     }
     // So sánh dữ liệu tại thời điểm đặt của hai dòng trùng ID.
     private boolean sameSnapshot(CanonicalLine a, CanonicalLine b) {
@@ -271,7 +271,7 @@ public final class OrderService {
         // Kiểm tra dòng tồn tại và có ID, số lượng dương.
         if (line == null || line.variantId() <= 0 || line.quantity() <= 0)
             // Ngừng xử lý khi thông tin dòng không hợp lệ.
-            throw new ValidationException("Invalid validated item");
+            throw new ValidationException("Dòng hàng không hợp lệ");
         // SKU và tên dùng để hiển thị đơn cũ nên không được bỏ trống.
         required(line.sku(), "sku"); required(line.productName(), "productName");
         // Áp dụng quy tắc số tiền cho đơn giá.
@@ -284,7 +284,7 @@ public final class OrderService {
         // Chọn SELECT FOR UPDATE nếu cần khóa đến cuối giao dịch.
         Order order = lock ? orders.findByIdForUpdate(c, id) : orders.findById(c, id);
         // ID hợp lệ nhưng không có bản ghi thì báo 404.
-        if (order == null) throw new NotFoundException("Order not found");
+        if (order == null) throw new NotFoundException("Không tìm thấy đơn hàng");
         // Các hàm gọi tiếp theo có thể dùng đơn mà không cần kiểm tra null.
         return order;
     }
@@ -292,9 +292,9 @@ public final class OrderService {
     private void change(Connection c, long id, OrderStatus from, OrderStatus to, Long actor, String reason)
             throws SQLException {
         // Điều kiện WHERE kiểm tra trạng thái cũ để phát hiện thay đổi đồng thời.
-        if (!orders.transition(c, id, from, to)) throw new ConflictException("Order was changed concurrently");
+        if (!orders.transition(c, id, from, to)) throw new ConflictException("Đơn vừa được người khác cập nhật, hãy tải lại");
         // Chỉ ghi lịch sử sau khi cập nhật thành công.
-        history.append(c, id, from, to, actor, CommonValidation.reason(reason, "Staff operation"));
+        history.append(c, id, from, to, actor, CommonValidation.reason(reason, "Nhân viên cập nhật"));
     }
     // Dữ liệu trả về khi nhân viên mở chi tiết một đơn.
     public record OrderDetail(Order order, List<OrderItem> items,
@@ -314,5 +314,12 @@ public final class OrderService {
     @FunctionalInterface public interface ExternalOrderValidator {
         // Hàm nhận cùng kết nối và yêu cầu rồi trả về dữ liệu hợp lệ để ghi đơn.
         ValidatedOrder validate(Connection connection, CreateRequest request);
+    }
+
+    // Một trang đơn cho màn hình quản trị.
+    public com.fashionstore.dto.PageResult<Order> search(com.fashionstore.dto.OrderFilter filter, int page, int size) {
+        CatalogValidation.offset(page, size);
+        CatalogValidation.optional(filter.keyword(), 100, "Từ khóa");
+        return transactions.inTransaction(c -> orders.search(c, filter, page, size));
     }
 }

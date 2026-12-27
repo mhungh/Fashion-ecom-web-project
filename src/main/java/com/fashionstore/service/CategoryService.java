@@ -13,15 +13,15 @@ public final class CategoryService {
     public CategoryService(TransactionManager tx){this.tx=tx;}
     public List<Category> list(boolean activeOnly){return tx.inTransaction(c->dao.list(c,activeOnly));}
     public long save(Long id,String rawName,boolean active) {
-        String name=CatalogValidation.required(rawName,150,"category name");
+        String name=CatalogValidation.required(rawName,150,"Tên danh mục");
         if(id!=null)CatalogValidation.id(id);
         return tx.inTransaction(c->{
             try {
                 if(id==null)return dao.insert(c,name,active);
-                if(!dao.update(c,id,name,active))throw new NotFoundException("Category not found");
+                if(!dao.update(c,id,name,active))throw new NotFoundException("Không tìm thấy danh mục");
                 return id;
             } catch(SQLException e){
-                if("23505".equals(e.getSQLState()))throw new ConflictException("Category name already exists");
+                if("23505".equals(e.getSQLState()))throw new ConflictException("Tên danh mục đã tồn tại");
                 throw e;
             }
         });

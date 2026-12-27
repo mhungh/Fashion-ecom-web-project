@@ -15,7 +15,10 @@ public final class AdminProductServlet extends HttpServlet {
     @Override protected void doGet(HttpServletRequest r,HttpServletResponse w)throws IOException{
         AdminApiSupport.actor(r);
         Long id=CatalogHttp.optionalId(r,"id");
-        AdminApiSupport.json(w,id!=null?service.get(id):service.list(CatalogHttp.integer(r,"page",1),CatalogHttp.integer(r,"size",30)));
+        // Trang quản trị gửi q để tìm kiếm, kết quả có ảnh và tổng số dòng.
+        if(id==null&&r.getParameter("q")!=null)
+            AdminApiSupport.json(w,service.search(r.getParameter("q"),CatalogHttp.integer(r,"page",1),CatalogHttp.integer(r,"size",20)));
+        else AdminApiSupport.json(w,id!=null?service.get(id):service.list(CatalogHttp.integer(r,"page",1),CatalogHttp.integer(r,"size",30)));
     }
     @Override protected void doPost(HttpServletRequest r,HttpServletResponse w)throws IOException{
         AdminApiSupport.actor(r);

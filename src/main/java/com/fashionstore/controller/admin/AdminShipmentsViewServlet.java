@@ -2,6 +2,7 @@ package com.fashionstore.controller.admin;
 
 import com.fashionstore.controller.CatalogHttp;
 import com.fashionstore.controller.ServletSupport;
+import com.fashionstore.enums.ShipmentStatus;
 import com.fashionstore.service.ShipmentService;
 import com.fashionstore.service.StaffServices;
 import jakarta.servlet.ServletException;
@@ -22,9 +23,10 @@ public final class AdminShipmentsViewServlet extends HttpServlet {
             throws ServletException, IOException {
         Long id = CatalogHttp.optionalId(request, "id");
         if (id != null) request.setAttribute("detail", shipments.get(id));
-        request.setAttribute("shipments", shipments.list(100));
-        request.setAttribute("vnZone", java.time.ZoneId.of("Asia/Ho_Chi_Minh"));
-        request.setAttribute("dateFormat", java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm"));
+        request.setAttribute("list", shipments.search(AdminApiSupport.option(request, "status", ShipmentStatus.class),
+                request.getParameter("q"), CatalogHttp.integer(request, "page", 1), 20));
+        request.setAttribute("statuses", ShipmentStatus.values());
+        AdminApiSupport.dates(request);
         AdminApiSupport.view(request, response, "shipments.jsp");
     }
 }

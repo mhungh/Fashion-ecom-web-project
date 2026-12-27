@@ -46,9 +46,9 @@ public final class ShipmentService {
     // Tạo vận đơn từ mã đơn hàng, nhà vận chuyển và mã theo dõi.
     public Shipment create(long orderId, String carrier, String tracking) {
         // Bắt buộc tên đơn vị vận chuyển, tối đa 100 ký tự sau khi cắt khoảng trắng.
-        String cleanCarrier = CommonValidation.required(carrier, "carrier", 100);
+        String cleanCarrier = CommonValidation.required(carrier, "Đơn vị vận chuyển", 100);
         // Kiểm tra mã theo dõi tương tự với giới hạn 150.
-        String cleanTracking = CommonValidation.required(tracking, "trackingNumber", 150);
+        String cleanTracking = CommonValidation.required(tracking, "Mã vận đơn", 150);
         // Kiểm tra và tạo vận đơn trong một giao dịch.
         return transactions.inTransaction(c -> {
             // Khóa đơn cha trước khi xét điều kiện để tránh tạo hoặc hủy đồng thời.
@@ -56,11 +56,11 @@ public final class ShipmentService {
             // Chỉ chấp nhận đơn ở bước đang xử lý.
             if (order.status() != OrderStatus.PROCESSING)
                 // Báo xung đột khi tạo vận đơn quá sớm hoặc quá muộn.
-                throw new ConflictException("Shipment requires a PROCESSING order");
+                throw new ConflictException("Chỉ tạo vận đơn khi đơn đang chuẩn bị");
             // Tìm theo order_id để kiểm tra quy tắc mỗi đơn có tối đa một vận đơn.
             if (shipments.findByOrder(c, orderId) != null)
                 // Không thay thế vận đơn đã tồn tại.
-                throw new ConflictException("Order already has a shipment");
+                throw new ConflictException("Đơn đã có vận đơn");
             try {
                 // Ghi vận đơn PENDING và lấy khóa chính do PostgreSQL cấp.
                 long id = shipments.insert(c, orderId, cleanCarrier, cleanTracking);
@@ -69,7 +69,7 @@ public final class ShipmentService {
             // Phân biệt lỗi trùng khóa với các lỗi SQL khác.
             } catch (SQLException e) {
                 // PostgreSQL dùng 23505 cho vi phạm ràng buộc duy nhất.
-                if ("23505".equals(e.getSQLState())) throw new ConflictException("Order already has a shipment");
+                if ("23505".equals(e.getSQLState())) throw new ConflictException("Đơn đã có vận đơn");
                 // Chuyển các lỗi còn lại lên tầng quản lý giao dịch.
                 throw e;
             }
@@ -79,22 +79,22 @@ public final class ShipmentService {
     // Nhân viên gửi ID vận đơn và trạng thái muốn chuyển tới.
     public Shipment transition(long shipmentId, ShipmentStatus target, long actor, String reason) {
         // Phải có trạng thái đích để so sánh với trạng thái hiện tại.
-        if (target == null) throw new ValidationException("target status is required");
+        if (target == null) throw new ValidationException("Thiếu trạng thái cần chuyển tới");
         // Mọi thay đổi về đơn và kho đi chung giao dịch với vận đơn.
         return transactions.inTransaction(c -> {
             // Tìm vận đơn để xác định đơn hàng liên quan.
             Shipment current = shipments.findById(c, shipmentId);
             // Không tìm thấy thì trả lỗi 404.
-            if (current == null) throw new NotFoundException("Shipment not found");
+            if (current == null) throw new NotFoundException("Không tìm thấy vận đơn");
             // Khóa đơn trước mọi thao tác ghi để tránh xung đột với hủy đơn.
             Order order = requireOrder(c, current.orderId()); // lock order before side effects
             if (target == ShipmentStatus.CANCELLED)
-                throw new ConflictException("Cancel the order to cancel its pending shipment");
+                throw new ConflictException("Muốn hủy vận đơn chờ thì hủy đơn hàng");
             ShipmentStatus from = current.status();
             try {
                 current.changeStatus(target);
             } catch (IllegalStateException e) {
-                throw new ConflictException("Shipment transition is not allowed");
+                throw new ConflictException("Vận đơn không chuyển được sang trạng thái này");
             }
             // Chỉ lần xuất đầu tiên đi từ PENDING sang SHIPPED.
             if (from == ShipmentStatus.PENDING && target == ShipmentStatus.SHIPPED) {
@@ -125,11 +125,11 @@ public final class ShipmentService {
         try {
             order.markShipped();
         } catch (IllegalStateException e) {
-            throw new ConflictException("Dispatch requires a PROCESSING order");
+            throw new ConflictException("Chỉ xuất kho khi đơn đang chuẩn bị");
         }
         if (!orders.transition(c, order.id(), OrderStatus.PROCESSING, OrderStatus.SHIPPED))
             // Nếu không cập nhật được đúng một đơn, hủy cả giao dịch.
-            throw new ConflictException("Order was changed concurrently");
+            throw new ConflictException("Đơn vừa được người khác cập nhật, hãy tải lại");
         // Nạp tất cả biến thể và số lượng của đơn.
         for (OrderItem item : items.findByOrder(c, order.id()).stream()
                 // Cùng thứ tự khóa SKU rồi ID như khi giữ hàng hoặc nhả hàng.
@@ -138,7 +138,7 @@ public final class ShipmentService {
             inventory.deduct(c, item.variantId(), item.quantity());
         }
         // Lưu mốc xuất hàng cùng nhân viên và lý do.
-        history.append(c, order.id(), OrderStatus.PROCESSING, OrderStatus.SHIPPED, actor, CommonValidation.reason(reason, "Shipment operation"));
+        history.append(c, order.id(), OrderStatus.PROCESSING, OrderStatus.SHIPPED, actor, CommonValidation.reason(reason, "Cập nhật vận đơn"));
         emails.enqueue(c, order.id(), OrderStatus.SHIPPED);
     }
 
@@ -146,20 +146,20 @@ public final class ShipmentService {
     private void deliver(Connection c, Shipment shipment, Order order, ShipmentStatus shipmentFrom,
                          long actor, String reason) throws SQLException {
         if (shipmentFrom != ShipmentStatus.SHIPPED && shipmentFrom != ShipmentStatus.IN_TRANSIT)
-            throw new ConflictException("Only an active shipped shipment can be delivered");
+            throw new ConflictException("Chỉ xác nhận giao khi vận đơn đã xuất kho");
         // Đổi vận đơn sang DELIVERED và để DAO ghi giờ giao.
         changeShipment(c, shipment.id(), shipmentFrom, ShipmentStatus.DELIVERED);
         // Chỉ đổi đơn nếu trong DB vẫn là SHIPPED.
         try {
             order.markDelivered();
         } catch (IllegalStateException e) {
-            throw new ConflictException("Only a SHIPPED order can be delivered");
+            throw new ConflictException("Chỉ xác nhận giao khi đơn đã gửi hàng");
         }
         if (!orders.transition(c, order.id(), OrderStatus.SHIPPED, OrderStatus.DELIVERED))
             // Nếu không cập nhật được đúng một đơn, hủy cả giao dịch.
-            throw new ConflictException("Order was changed concurrently");
+            throw new ConflictException("Đơn vừa được người khác cập nhật, hãy tải lại");
         // Lưu lịch sử giao hàng. Tiền COD vẫn cần được nhân viên đối soát.
-        history.append(c, order.id(), OrderStatus.SHIPPED, OrderStatus.DELIVERED, actor, CommonValidation.reason(reason, "Shipment operation"));
+        history.append(c, order.id(), OrderStatus.SHIPPED, OrderStatus.DELIVERED, actor, CommonValidation.reason(reason, "Cập nhật vận đơn"));
         // Payment state is intentionally not touched by shipment lifecycle.
     }
 
@@ -168,7 +168,7 @@ public final class ShipmentService {
         // SELECT FOR UPDATE giữ khóa đến khi commit hoặc rollback.
         Order order = orders.findByIdForUpdate(c, id);
         // Báo không tìm thấy nếu thiếu đơn cha.
-        if (order == null) throw new NotFoundException("Order not found");
+        if (order == null) throw new NotFoundException("Không tìm thấy đơn hàng");
         // Trả đối tượng đã đọc trong giao dịch hiện tại.
         return order;
     }
@@ -177,16 +177,23 @@ public final class ShipmentService {
         // DAO trả false nếu không còn bản ghi khớp với ID và trạng thái cũ.
         if (!shipments.transition(c, id, from, to))
             // Dừng thao tác thay vì ghi đè kết quả của yêu cầu khác.
-            throw new ConflictException("Shipment was changed concurrently");
+            throw new ConflictException("Vận đơn vừa được người khác cập nhật, hãy tải lại");
     }
 
     // Vận đơn cùng danh sách hàng cần đóng gói. Không kèm giá và thông tin khách.
     public ShipmentDetail get(long id) {
         return transactions.inTransaction(c -> {
             Shipment shipment = shipments.findById(c, id);
-            if (shipment == null) throw new NotFoundException("Shipment not found");
+            if (shipment == null) throw new NotFoundException("Không tìm thấy vận đơn");
             return new ShipmentDetail(shipment, items.findByOrder(c, shipment.orderId()));
         });
     }
     public record ShipmentDetail(Shipment shipment, List<OrderItem> items) {}
+
+    // Một trang vận đơn cho màn hình quản trị.
+    public com.fashionstore.dto.PageResult<Shipment> search(ShipmentStatus status, String keyword, int page, int size) {
+        CatalogValidation.offset(page, size);
+        CatalogValidation.optional(keyword, 100, "Từ khóa");
+        return transactions.inTransaction(c -> shipments.search(c, status, keyword, page, size));
+    }
 }

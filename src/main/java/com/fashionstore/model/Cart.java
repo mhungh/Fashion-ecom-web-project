@@ -51,7 +51,7 @@ public class Cart {
     public void addItem(ProductVariant product, int quantity) {
 
         if (quantity <= 0) {
-            throw new IllegalArgumentException("Invalid quantity");
+            throw new IllegalArgumentException("Số lượng không hợp lệ");
         }
 
         for (CartItem item : items) {
@@ -82,7 +82,7 @@ public class Cart {
     public void updateQuantity(ProductVariant product, int quantity) {
 
         if (quantity < 0) {
-            throw new IllegalArgumentException("Invalid quantity");
+            throw new IllegalArgumentException("Số lượng không hợp lệ");
         }
 
         if (quantity == 0) {

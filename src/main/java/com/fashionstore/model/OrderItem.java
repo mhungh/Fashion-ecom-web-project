@@ -24,7 +24,7 @@ public final class OrderItem {
     public OrderItem(long id, long orderId, long variantId, String sku,
                         String productName, String color, String size,
                         BigDecimal unitPrice, int quantity) {
-        if (quantity <= 0) throw new IllegalArgumentException("quantity must be positive");
+        if (quantity <= 0) throw new IllegalArgumentException("Số lượng phải lớn hơn 0");
         this.id = id;
         this.orderId = orderId;
         this.variantId = variantId;
@@ -33,7 +33,7 @@ public final class OrderItem {
         this.color = color;
         this.size = size;
         this.unitPrice = Objects.requireNonNull(unitPrice, "unitPrice");
-        if (unitPrice.signum() < 0) throw new IllegalArgumentException("unitPrice must not be negative");
+        if (unitPrice.signum() < 0) throw new IllegalArgumentException("Đơn giá không được âm");
         this.quantity = quantity;
     }
 
@@ -69,7 +69,7 @@ public final class OrderItem {
 
     public static BigDecimal calculateLineTotal(BigDecimal price, int quantity) {
         if (price == null || price.signum() < 0 || quantity <= 0)
-            throw new IllegalArgumentException("price must be non-negative and quantity must be positive");
+            throw new IllegalArgumentException("Giá không được âm và số lượng phải lớn hơn 0");
         return price.multiply(BigDecimal.valueOf(quantity));
     }
 }

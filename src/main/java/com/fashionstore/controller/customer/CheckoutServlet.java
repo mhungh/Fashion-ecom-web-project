@@ -55,7 +55,7 @@ public final class CheckoutServlet extends HttpServlet {
                     }
                 }
                 ServletSupport.redirect(r,w,"/customer/checkout-result?id="+id);
-            }else throw new IllegalArgumentException("Invalid checkout action");
+            }else throw new IllegalArgumentException("Thao tác đặt hàng không hợp lệ");
         }catch(BusinessException e){form(r,w,customer,e.status(),e.getMessage());}
         catch(IllegalArgumentException e){form(r,w,customer,400,e.getMessage());}
         // Unknown DB/server errors go to the error filter. Retry the original confirmation (same key).

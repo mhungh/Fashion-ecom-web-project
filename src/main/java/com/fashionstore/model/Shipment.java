@@ -56,7 +56,7 @@ public final class Shipment {
 
     public void changeStatus(ShipmentStatus target) {
         if (target == null || !isAllowed(status, target))
-            throw new IllegalStateException("Shipment transition is not allowed");
+            throw new IllegalStateException("Vận đơn không chuyển được sang trạng thái này");
         status = target;
     }
 

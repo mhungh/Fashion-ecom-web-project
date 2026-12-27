@@ -32,13 +32,13 @@ public final class ErrorHandlingFilter implements Filter {
         // JSON không đọc được hoặc tham số sai định dạng.
         } catch (JacksonException | IllegalArgumentException e) {
             // Trả mã 400 để phía gọi sửa dữ liệu.
-            write((HttpServletResponse) response, 400, "Malformed request");
+            write((HttpServletResponse) response, 400, "Dữ liệu gửi lên không hợp lệ");
         // Xử lý các ngoại lệ khác chưa có nhánh riêng.
         } catch (Exception e) {
             // Lưu nguyên nhân chi tiết để chẩn đoán trên máy chủ.
             LOG.log(Level.SEVERE, "Application request failed", e);
             // Chỉ gửi lỗi 500 chung cho trình duyệt.
-            write((HttpServletResponse) response, 500, "Internal server error");
+            write((HttpServletResponse) response, 500, "Máy chủ gặp lỗi, hãy thử lại sau");
         }
     }
     // Tạo phản hồi JSON dùng chung cho các loại lỗi.

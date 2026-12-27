@@ -16,6 +16,7 @@
 | 009 | `database/migrations/V009__email_outbox.sql` | Outbox thông báo email, unique theo đơn/sự kiện |
 | 010 | `database/migrations/V010__vnpay_sandbox.sql` | Cho phép phương thức VNPAY, lưu mã giao dịch của cổng |
 | 011 | `database/migrations/V011__inventory_adjustment_requests.sql` | Chống xử lý lặp khi điều chỉnh tồn |
+| 012 | `database/migrations/V012__inventory_adjustment_audit.sql` | Lưu người điều chỉnh tồn và lý do |
 
 Chạy theo thứ tự trên branch mới; đối với branch đã có 001/002, xác nhận đúng cấu trúc rồi chạy preflight và 003. Mỗi script cập nhật chạy trong transaction riêng với `psql -X -v ON_ERROR_STOP=1 --single-transaction`. Không dùng `DROP`, `TRUNCATE` hoặc reset DB dùng chung. 003 có thể chạy lại trên chính schema đã áp dụng; nếu có bản ghi mồ côi, toàn bộ 003 phải rollback. Không sửa lịch sử hoặc tạo user giả để làm constraint pass.
 

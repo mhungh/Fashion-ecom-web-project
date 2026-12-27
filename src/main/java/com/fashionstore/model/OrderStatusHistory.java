@@ -20,7 +20,7 @@ public final class OrderStatusHistory {
                                  OrderStatus toStatus, Long changedByStaffId,
                                  String reason, OffsetDateTime changedAt) {
         if (toStatus == null || toStatus == fromStatus)
-            throw new IllegalArgumentException("History requires a distinct destination status");
+            throw new IllegalArgumentException("Trạng thái mới phải khác trạng thái cũ");
         this.id = id;
         this.orderId = orderId;
         this.fromStatus = fromStatus;

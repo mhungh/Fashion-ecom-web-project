@@ -1,7 +1,7 @@
 package com.fashionstore.service;
 
 import com.fashionstore.dao.*;
-import com.fashionstore.dto.VariantStock;
+import com.fashionstore.dto.*;
 import com.fashionstore.exception.*;
 import com.fashionstore.model.*;
 import com.fashionstore.util.TransactionManager;
@@ -29,11 +29,11 @@ public final class ProductService {
     public long saveProduct(Long id,long categoryId,String name,String description,boolean active){
         if(id!=null)CatalogValidation.id(id);
         CatalogValidation.id(categoryId);
-        String n=CatalogValidation.required(name,255,"product name"), d=CatalogValidation.optional(description,10000,"description");
+        String n=CatalogValidation.required(name,255,"Tên sản phẩm"), d=CatalogValidation.optional(description,10000,"Mô tả");
         return tx.inTransaction(c->{
-            if(categories.find(c,categoryId)==null)throw new NotFoundException("Category not found");
+            if(categories.find(c,categoryId)==null)throw new NotFoundException("Không tìm thấy danh mục");
             if(id==null)return products.insert(c,categoryId,n,d,active);
-            if(!products.update(c,id,categoryId,n,d,active))throw new NotFoundException("Product not found");
+            if(!products.update(c,id,categoryId,n,d,active))throw new NotFoundException("Không tìm thấy sản phẩm");
             return id;
         });
     }
@@ -43,8 +43,8 @@ public final class ProductService {
     }
     public long saveVariant(Long id,long productId,String sku,String name,String size,String color,BigDecimal price,boolean active){
         CatalogValidation.id(productId); if(id!=null)CatalogValidation.id(id);
-        String code=CatalogValidation.sku(sku), n=CatalogValidation.required(name,255,"variant name");
-        String s=CatalogValidation.required(size,100,"size"), col=CatalogValidation.required(color,100,"color");
+        String code=CatalogValidation.sku(sku), n=CatalogValidation.required(name,255,"Tên biến thể");
+        String s=CatalogValidation.required(size,100,"Size"), col=CatalogValidation.required(color,100,"Màu");
         BigDecimal amount=CatalogValidation.price(price);
         return tx.inTransaction(c->{
             requireProduct(c,productId,true);
@@ -55,12 +55,12 @@ public final class ProductService {
                     return variantId;
                 }
                 ProductVariant existing=variants.find(c,id);
-                if(existing==null||existing.getProductId()!=productId)throw new NotFoundException("Variant not found");
-                if(!existing.getSku().equals(code))throw new ValidationException("SKU cannot change; create a new variant instead");
-                if(!variants.update(c,productId,id,n,s,col,amount,active))throw new NotFoundException("Variant not found");
+                if(existing==null||existing.getProductId()!=productId)throw new NotFoundException("Không tìm thấy biến thể");
+                if(!existing.getSku().equals(code))throw new ValidationException("Không đổi được SKU, hãy tạo biến thể mới");
+                if(!variants.update(c,productId,id,n,s,col,amount,active))throw new NotFoundException("Không tìm thấy biến thể");
                 return id;
             }catch(SQLException e){
-                if("23505".equals(e.getSQLState()))throw new ConflictException("Duplicate SKU or size/color");
+                if("23505".equals(e.getSQLState()))throw new ConflictException("SKU hoặc cặp size/màu đã tồn tại");
                 throw e;
             }
         });
@@ -77,18 +77,24 @@ public final class ProductService {
             requireProduct(c,productId,true);
             if(primary)images.clearPrimary(c,productId);
             if(id==null)return images.insert(c,productId,address,primary,sort);
-            if(!images.update(c,productId,id,address,primary,sort))throw new NotFoundException("Image not found");
+            if(!images.update(c,productId,id,address,primary,sort))throw new NotFoundException("Không tìm thấy ảnh");
             return id;
         });
     }
     public void deleteImage(long productId,long id){
         CatalogValidation.id(productId); CatalogValidation.id(id);
         tx.inTransaction(c->{requireProduct(c,productId,true);
-            if(!images.delete(c,productId,id))throw new NotFoundException("Image not found");return null;});
+            if(!images.delete(c,productId,id))throw new NotFoundException("Không tìm thấy ảnh");return null;});
     }
     private Product requireProduct(Connection c,long id,boolean lock)throws SQLException{
         Product p=products.find(c,id,lock);
-        if(p==null)throw new NotFoundException("Product not found");
+        if(p==null)throw new NotFoundException("Không tìm thấy sản phẩm");
         return p;
+    }
+
+    public PageResult<AdminProduct> search(String keyword,int page,int size){
+        CatalogValidation.offset(page,size);
+        String word=CatalogValidation.optional(keyword,100,"Từ khóa");
+        return tx.inTransaction(c->products.search(c,word,page,size));
     }
 }

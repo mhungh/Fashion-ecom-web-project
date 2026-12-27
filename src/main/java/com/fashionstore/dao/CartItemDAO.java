@@ -12,7 +12,7 @@ public class CartItemDAO {
             throws SQLException {
 
         if (quantity <= 0) {
-            throw new IllegalArgumentException("Invalid quantity");
+            throw new IllegalArgumentException("Số lượng không hợp lệ");
         }
 
         String sql = """
@@ -97,7 +97,7 @@ public class CartItemDAO {
             throws SQLException {
 
         if (quantity < 0) {
-            throw new IllegalArgumentException("Invalid quantity");
+            throw new IllegalArgumentException("Số lượng không hợp lệ");
         }
 
         if (quantity == 0) {

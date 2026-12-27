@@ -12,19 +12,19 @@ final class CommonValidation {
 
     /** Khóa chính trong hệ thống luôn lớn hơn 0. */
     static void id(long value, String field) {
-        if (value <= 0) throw new ValidationException(field + " must be positive");
+        if (value <= 0) throw new ValidationException(field + " phải lớn hơn 0");
     }
 
     /** Chuỗi bắt buộc, trả về bản đã bỏ khoảng trắng hai đầu. */
     static String required(String value, String field) {
-        if (value == null || value.isBlank()) throw new ValidationException(field + " is required");
+        if (value == null || value.isBlank()) throw new ValidationException(field + " là bắt buộc");
         return value.trim();
     }
 
     /** Chuỗi bắt buộc có giới hạn độ dài theo cột trong DB. */
     static String required(String value, String field, int max) {
         String clean = required(value, field);
-        if (clean.length() > max) throw new ValidationException(field + " is too long");
+        if (clean.length() > max) throw new ValidationException(field + " quá dài");
         return clean;
     }
 
@@ -38,7 +38,7 @@ final class CommonValidation {
     /** Số tiền không âm, tối đa hai chữ số thập phân. */
     static void money(BigDecimal value, String field) {
         if (value == null || value.signum() < 0 || value.scale() > 2)
-            throw new ValidationException(field + " must be non-negative with at most 2 decimals");
+            throw new ValidationException(field + " không được âm và có tối đa 2 số lẻ");
     }
 
     /** Các hàm nhận Connection phải chạy trong giao dịch của bên gọi, nếu không sẽ không rollback được. */

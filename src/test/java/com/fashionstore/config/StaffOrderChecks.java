@@ -4,6 +4,7 @@ import static com.fashionstore.config.CheckoutChecks.*;
 import static org.junit.jupiter.api.Assertions.*;
 
 import com.fashionstore.dao.*;
+import com.fashionstore.dto.OrderFilter;
 import com.fashionstore.enums.*;
 import com.fashionstore.exception.*;
 import com.fashionstore.model.*;
@@ -260,6 +261,90 @@ final class StaffOrderChecks {
         assertEquals(before.codToCollect() + 1, dashboard.summary().codToCollect());
     }
 
+    // ----- Tìm kiếm và phân trang ở trang quản trị -----
+
+    void ordersAreSearchedAndPaged() {
+        SKU sku = sku(tx, 9);
+        long first = place(1, sku), second = place(1, sku), third = place(1, sku);
+        var all = orders.search(new OrderFilter(null, null, null), 1, 2);
+        assertEquals(List.of(third, second), all.rows().stream().map(Order::id).toList());
+        assertTrue(all.total() >= 3);
+        assertEquals(first, orders.search(new OrderFilter(null, "", null), 2, 2).rows().get(0).id());
+        // Trang vượt quá thì lùi về trang cuối, không trả bảng rỗng.
+        var last = orders.search(new OrderFilter(null, null, null), 9999, 2);
+        assertEquals(last.pages(), last.page());
+        assertFalse(last.rows().isEmpty());
+
+        assertEquals(second, orders.search(new OrderFilter(null, "#" + second, null), 1, 20).rows().get(0).id());
+        String number = orders.get(second).order().orderNumber();
+        assertEquals(1, orders.search(new OrderFilter(null, number.toLowerCase(Locale.ROOT), null), 1, 20).total());
+        assertEquals(0, orders.search(new OrderFilter(OrderStatus.DELIVERED, number, null), 1, 20).total());
+        // Ký tự đặc biệt chỉ là chữ thường, không phải ký tự đại diện hay lệnh SQL.
+        for (String word : List.of("%", "_____", "' OR '1'='1")) assertEquals(0,
+                orders.search(new OrderFilter(null, word, null), 1, 20).rows().stream()
+                        .filter(o -> !(o.orderNumber() + o.recipientName() + o.recipientPhone()).contains(word)).count());
+        assertThrows(ValidationException.class, () -> orders.search(new OrderFilter(null, null, null), 0, 20));
+
+        orders.transition(first, OrderStatus.CONFIRMED, staff, "Confirm");
+        orders.transition(first, OrderStatus.PROCESSING, staff, "Prepare");
+        var waiting = new OrderFilter(null, "#" + first, OrderFilter.Todo.NO_SHIPMENT);
+        assertTrue(orders.search(waiting, 1, 20).rows().stream().anyMatch(o -> o.id() == first));
+        ship(first);
+        assertTrue(orders.search(waiting, 1, 20).rows().stream().noneMatch(o -> o.id() == first));
+    }
+
+    void shipmentsAreSearchedAndPaged() {
+        long order = placeProcessing(1, sku(tx, 5));
+        long shipment = ship(order);
+        String tracking = shipments.get(shipment).shipment().trackingNumber();
+        assertEquals(shipment, shipments.search(null, tracking.toLowerCase(Locale.ROOT), 1, 20).rows().get(0).id());
+        assertEquals(1, shipments.search(ShipmentStatus.PENDING, tracking, 1, 20).total());
+        assertEquals(0, shipments.search(ShipmentStatus.DELIVERED, tracking, 1, 20).total());
+        assertTrue(shipments.search(null, "#" + order, 1, 100).rows().stream().anyMatch(s -> s.orderId() == order));
+        assertEquals(1, shipments.search(null, null, 1, 1).rows().size());
+    }
+
+    void codWaitingListEmptiesAfterCollection() {
+        PaymentService payments = new PaymentService(tx);
+        long before = payments.waitingCod(1, 20).total();
+        long id = placeProcessing(1, sku(tx, 5));
+        long shipment = ship(id);
+        shipments.transition(shipment, ShipmentStatus.SHIPPED, staff, "Dispatch");
+        assertEquals(before, payments.waitingCod(1, 20).total());
+        shipments.transition(shipment, ShipmentStatus.DELIVERED, staff, "Delivered");
+        assertEquals(before + 1, payments.waitingCod(1, 20).total());
+        assertEquals(id, payments.waitingCod(1, 20).rows().get(0).id());
+        payments.recordCodCollected(id, staff);
+        assertEquals(before, payments.waitingCod(1, 20).total());
+    }
+
+    void adjustmentKeepsStaffAndReason() {
+        SKU sku = sku(tx, 5);
+        UUID request = UUID.randomUUID();
+        inventory.adjust(request, sku.variant(), 3, staff, "  Nhập hàng  ");
+        inventory.adjust(request, sku.variant(), 3, staff, "Bấm lại"); // không thêm dòng, giữ lý do đầu
+        inventory.adjust(UUID.randomUUID(), sku.variant(), -1, staff, " ");
+        var mine = inventory.recentAdjustments(100).stream().filter(e -> e.sku().equals(sku.code()) && e.staff() != null).toList();
+        assertEquals(List.of(-1, 3), mine.stream().map(InventoryAdjustmentDAO.Entry::delta).toList());
+        assertNull(mine.get(0).reason());
+        assertEquals("Nhập hàng", mine.get(1).reason());
+        assertStock(sku, 7, 0);
+        // Bị từ chối thì không để lại dòng lịch sử.
+        assertThrows(ConflictException.class, () -> inventory.adjust(UUID.randomUUID(), sku.variant(), -99, staff, "Sai"));
+        assertEquals(2, inventory.recentAdjustments(100).stream().filter(e -> e.sku().equals(sku.code()) && e.staff() != null).count());
+    }
+
+    void adminProductSearch() {
+        SKU sku = sku(tx, 1);
+        ProductService products = new ProductService(tx);
+        var found = products.search(sku.code().toLowerCase(Locale.ROOT), 1, 20);
+        assertEquals(1, found.total());
+        assertEquals(1, found.rows().get(0).variants());
+        assertNotNull(found.rows().get(0).price());
+        assertEquals(0, products.search("không-có-" + unique(), 1, 20).total());
+        assertTrue(products.search("", 1, 1).total() >= 1);
+    }
+
     void concurrentDoubleDispatchDeductsOnce() throws Exception {
         for (int round = 0; round < 5; round++) {
             SKU sku = sku(tx, 10); // đủ hàng, nên chỉ kiểm tra trạng thái mới chặn được lần hai
@@ -295,7 +380,7 @@ final class StaffOrderChecks {
 
     void concurrentAdjustmentsAreNotLost() throws Exception {
         SKU sku = sku(tx, 10);
-        assertEquals(2, race(() -> inventory.adjust(UUID.randomUUID(), sku.variant(), 5), () -> inventory.adjust(UUID.randomUUID(), sku.variant(), 3)));
+        assertEquals(2, race(() -> inventory.adjust(UUID.randomUUID(), sku.variant(), 5, staff, null), () -> inventory.adjust(UUID.randomUUID(), sku.variant(), 3, staff, null)));
         assertStock(sku, 18, 0);
     }
 
@@ -303,7 +388,7 @@ final class StaffOrderChecks {
         for (int round = 0; round < 5; round++) {
             SKU sku = sku(tx, 10);
             UUID request = UUID.randomUUID();
-            Runnable click = () -> inventory.adjust(request, sku.variant(), 5);
+            Runnable click = () -> inventory.adjust(request, sku.variant(), 5, staff, null);
             assertEquals(2, race(click, click)); // cả hai đều nhận phản hồi thành công
             assertStock(sku, 15, 0);
         }
@@ -312,13 +397,13 @@ final class StaffOrderChecks {
     void adjustmentInputRules() {
         SKU sku = sku(tx, 3);
         place(2, sku);
-        assertThrows(ValidationException.class, () -> inventory.adjust(UUID.randomUUID(), sku.variant(), 0));
-        assertThrows(ValidationException.class, () -> inventory.adjust(null, sku.variant(), 1));
-        assertThrows(ValidationException.class, () -> inventory.adjust(UUID.randomUUID(), 0, 1));
-        assertThrows(ConflictException.class, () -> inventory.adjust(UUID.randomUUID(), Long.MAX_VALUE, 1));
-        assertThrows(ConflictException.class, () -> inventory.adjust(UUID.randomUUID(), sku.variant(), -2)); // còn 1, thấp hơn 2 đang giữ
+        assertThrows(ValidationException.class, () -> inventory.adjust(UUID.randomUUID(), sku.variant(), 0, staff, null));
+        assertThrows(ValidationException.class, () -> inventory.adjust(null, sku.variant(), 1, staff, null));
+        assertThrows(ValidationException.class, () -> inventory.adjust(UUID.randomUUID(), 0, 1, staff, null));
+        assertThrows(ConflictException.class, () -> inventory.adjust(UUID.randomUUID(), Long.MAX_VALUE, 1, staff, null));
+        assertThrows(ConflictException.class, () -> inventory.adjust(UUID.randomUUID(), sku.variant(), -2, staff, null)); // còn 1, thấp hơn 2 đang giữ
         assertStock(sku, 3, 2);
-        inventory.adjust(UUID.randomUUID(), sku.variant(), -1); // đúng biên
+        inventory.adjust(UUID.randomUUID(), sku.variant(), -1, staff, null); // đúng biên
         assertStock(sku, 2, 2);
     }
 }

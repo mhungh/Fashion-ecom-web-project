@@ -21,7 +21,7 @@ public final class CatalogService implements CartService.CatalogAccess {
     public record Detail(Product product,List<VariantStock> variants,List<ProductImage> images){}
 
     public Page page(String query,Long category,int page,int size){
-        String q=CatalogValidation.optional(query,150,"search");
+        String q=CatalogValidation.optional(query,150,"Từ khóa");
         if(category!=null)CatalogValidation.id(category);
         int offset=CatalogValidation.offset(page,size);
         return tx.inTransaction(c->{
@@ -33,9 +33,9 @@ public final class CatalogService implements CartService.CatalogAccess {
         CatalogValidation.id(id);
         return tx.inTransaction(c->{
             Product p=products.find(c,id,false);
-            if(p==null||!p.isActive())throw new NotFoundException("Product not found");
+            if(p==null||!p.isActive())throw new NotFoundException("Không tìm thấy sản phẩm");
             List<VariantStock> vs=variants.list(c,id,true);
-            if(vs.isEmpty())throw new NotFoundException("Product not found");
+            if(vs.isEmpty())throw new NotFoundException("Không tìm thấy sản phẩm");
             return new Detail(p,vs,images.list(c,id));
         });
     }

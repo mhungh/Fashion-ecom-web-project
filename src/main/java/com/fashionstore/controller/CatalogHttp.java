@@ -13,14 +13,14 @@ public final class CatalogHttp {
     public static int integer(HttpServletRequest r,String key,int fallback){
         String raw=r.getParameter(key);
         if(raw==null||raw.isBlank())return fallback;
-        try{return Integer.parseInt(raw);}catch(NumberFormatException e){throw new ValidationException("Invalid "+key);}
+        try{return Integer.parseInt(raw);}catch(NumberFormatException e){throw new ValidationException(key+" không hợp lệ");}
     }
     public static boolean required(Boolean value,String name){
-        if(value==null)throw new ValidationException(name+" is required");
+        if(value==null)throw new ValidationException(name+" là bắt buộc");
         return value;
     }
     public static <T> T body(T body){
-        if(body==null)throw new ValidationException("Request body is required");
+        if(body==null)throw new ValidationException("Thiếu dữ liệu gửi lên");
         return body;
     }
 }

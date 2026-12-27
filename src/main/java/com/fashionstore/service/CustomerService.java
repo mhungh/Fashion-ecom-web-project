@@ -19,7 +19,7 @@ public class CustomerService {
 
     public List<Customer> list(long adminId, int limit, int offset) {
         if (limit < 1 || limit > 100 || offset < 0) {
-            throw new IllegalArgumentException("Invalid pagination");
+            throw new IllegalArgumentException("Số trang không hợp lệ");
         }
         return transactionManager.inTransaction(c -> {
             StaffService.requireAdmin(c, adminId);
@@ -32,7 +32,7 @@ public class CustomerService {
             Customer customer = customerDAO.findById(c, customerId);
 
             if (customer == null || !customer.isActive()) {
-                throw new IllegalArgumentException("Customer not found or inactive");
+                throw new IllegalArgumentException("Không tìm thấy khách hàng hoặc tài khoản đã khóa");
             }
 
             customer.setPasswordHash(null);
@@ -41,12 +41,12 @@ public class CustomerService {
     }
 
     public void updateProfile(long customerId, String fullName, String phone) {
-        String name=AccountValidation.required(fullName,150,"full name");
+        String name=AccountValidation.required(fullName,150,"Họ tên");
         String telephone=AccountValidation.phone(phone);
 
         transactionManager.inTransaction(c -> {
             if (!customerDAO.lockActiveCustomer(c, customerId))
-                throw new IllegalArgumentException("Customer not found or inactive");
+                throw new IllegalArgumentException("Không tìm thấy khách hàng hoặc tài khoản đã khóa");
             Customer customer = customerDAO.findById(c, customerId);
 
             customer.setFullName(name);
@@ -67,7 +67,7 @@ public class CustomerService {
             Customer customer = customerDAO.findById(c, customerId);
 
             if (customer == null) {
-                throw new IllegalArgumentException("Customer not found");
+                throw new IllegalArgumentException("Không tìm thấy khách hàng");
             }
 
             if (!userDAO.updateActive(c, customerId, active)) {

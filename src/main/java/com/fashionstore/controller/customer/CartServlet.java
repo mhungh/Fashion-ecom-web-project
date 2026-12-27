@@ -113,15 +113,15 @@ public class CartServlet extends HttpServlet {
                 } else if ("remove".equals(action)) {
                     cartService.removeItem(customerId, variantId);
                 } else {
-                    throw new IllegalArgumentException("Invalid action");
+                    throw new IllegalArgumentException("Thao tác không hợp lệ");
                 }
             }
 
             if (AuthServletSupport.htmlForm(request)) ServletSupport.redirect(request,response,"/customer/cart?saved=1");
             else ServletSupport.text(response, 200, "Cart operation successful");
         } catch (NumberFormatException e) {
-            if (AuthServletSupport.htmlForm(request)) render(request,response,cartService.getCart(customerId),400,"Invalid quantity");
-            else ServletSupport.text(response, 400, "Invalid quantity");
+            if (AuthServletSupport.htmlForm(request)) render(request,response,cartService.getCart(customerId),400,"Số lượng không hợp lệ");
+            else ServletSupport.text(response, 400, "Số lượng không hợp lệ");
         } catch (IllegalArgumentException e) {
             if (AuthServletSupport.htmlForm(request)) render(request,response,cartService.getCart(customerId),400,e.getMessage());
             else ServletSupport.text(response, 400, e.getMessage());

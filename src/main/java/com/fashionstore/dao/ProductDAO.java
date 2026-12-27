@@ -1,7 +1,7 @@
 package com.fashionstore.dao;
 
 import com.fashionstore.model.Product;
-import com.fashionstore.dto.CatalogProduct;
+import com.fashionstore.dto.*;
 import java.sql.*;
 import java.util.*;
 
@@ -57,5 +57,29 @@ public final class ProductDAO {
     private Product map(ResultSet r) throws SQLException {
         Product p=new Product(); p.setId(r.getLong("id")); p.setCategoryId(r.getLong("category_id"));
         p.setName(r.getString("name")); p.setDescription(r.getString("description")); p.setActive(r.getBoolean("active")); return p;
+    }
+
+    /** Danh sách cho trang quản trị: kèm danh mục, ảnh đại diện, giá thấp nhất và số biến thể. */
+    public PageResult<AdminProduct> search(Connection c,String keyword,int page,int size) throws SQLException {
+        SearchSql sql=new SearchSql();
+        if(!keyword.isEmpty()) sql.and("strpos(lower(p.name),lower(?))>0 OR EXISTS (SELECT 1 FROM product_variants v "
+            +"WHERE v.product_id=p.id AND strpos(lower(v.sku),lower(?))>0)",keyword,keyword);
+        long total=sql.count(c,"products p");
+        int current=PageResult.clamp(page,total,size);
+        try(PreparedStatement s=c.prepareStatement("""
+            SELECT p.id,p.name,p.active,c.name AS category_name,
+              (SELECT min(price) FROM product_variants v WHERE v.product_id=p.id) AS price,
+              (SELECT count(*) FROM product_variants v WHERE v.product_id=p.id) AS variants,
+              (SELECT image_url FROM product_images i WHERE i.product_id=p.id ORDER BY is_primary DESC,sort_order,id LIMIT 1) AS image_url
+            FROM products p JOIN categories c ON c.id=p.category_id
+            """+sql.where()+" ORDER BY p.id DESC LIMIT ? OFFSET ?")) {
+            sql.bind(s,size,(long)(current-1)*size);
+            try(ResultSet r=s.executeQuery()) {
+                List<AdminProduct> out=new ArrayList<>();
+                while(r.next()) out.add(new AdminProduct(r.getLong("id"),r.getString("name"),r.getString("category_name"),
+                    r.getBoolean("active"),r.getBigDecimal("price"),r.getInt("variants"),r.getString("image_url")));
+                return new PageResult<>(out,total,current,size);
+            }
+        }
     }
 }

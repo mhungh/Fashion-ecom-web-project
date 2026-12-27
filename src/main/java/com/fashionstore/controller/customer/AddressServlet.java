@@ -42,7 +42,7 @@ public final class AddressServlet extends HttpServlet {
                 address=readAddress(r);address.setId(id);service.updateAddress(customerId,address);
             }else if("delete".equals(action))service.deleteAddress(customerId,ServletSupport.positiveLong(r,"id"));
             else if("setDefault".equals(action))service.setDefaultAddress(customerId,ServletSupport.positiveLong(r,"id"));
-            else throw new IllegalArgumentException("Invalid action");
+            else throw new IllegalArgumentException("Thao tác không hợp lệ");
             if(AuthServletSupport.htmlForm(r))ServletSupport.redirect(r,w,"/customer/address?saved=1");
             else ServletSupport.text(w,200,"Address operation successful");
         }catch(IllegalArgumentException e){

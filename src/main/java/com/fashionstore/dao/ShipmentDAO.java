@@ -100,4 +100,26 @@ public final class ShipmentDAO {
                 // Thời điểm sửa gần nhất dùng cho sắp xếp danh sách.
                 rs.getObject("updated_at", OffsetDateTime.class));
     }
+
+    // Tìm vận đơn theo trạng thái và từ khóa, trả một trang kèm tổng số.
+    public com.fashionstore.dto.PageResult<Shipment> search(Connection c, ShipmentStatus status, String keyword,
+                                                            int page, int size) throws SQLException {
+        SearchSql sql = new SearchSql();
+        if (status != null) sql.and("status=?", status.name());
+        String word = keyword == null ? "" : keyword.strip();
+        Long id = SearchSql.asId(word);
+        if (id != null) sql.and("id=? OR order_id=? OR strpos(tracking_number,?)>0", id, id, word);
+        else if (!word.isEmpty()) sql.and("strpos(lower(concat_ws(' ',tracking_number,carrier)),lower(?))>0", word);
+        long total = sql.count(c, "shipments");
+        int current = com.fashionstore.dto.PageResult.clamp(page, total, size);
+        try (PreparedStatement ps = c.prepareStatement("SELECT " + COLUMNS + " FROM shipments" + sql.where()
+                + " ORDER BY updated_at DESC, id DESC LIMIT ? OFFSET ?")) {
+            sql.bind(ps, size, (long) (current - 1) * size);
+            try (ResultSet rs = ps.executeQuery()) {
+                List<Shipment> result = new ArrayList<>();
+                while (rs.next()) result.add(map(rs));
+                return new com.fashionstore.dto.PageResult<>(result, total, current, size);
+            }
+        }
+    }
 }

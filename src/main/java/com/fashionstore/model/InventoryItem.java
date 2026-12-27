@@ -53,41 +53,41 @@ public final class InventoryItem {
 
     public void reserve(int quantity) {
         requirePositive(quantity);
-        if (available() < quantity) throw new IllegalStateException("Insufficient available stock");
+        if (available() < quantity) throw new IllegalStateException("Không đủ hàng để bán");
         reserved += quantity;
     }
 
     public void release(int quantity) {
         requirePositive(quantity);
-        if (reserved < quantity) throw new IllegalStateException("Reserved stock is insufficient");
+        if (reserved < quantity) throw new IllegalStateException("Số đang giữ không đủ để nhả");
         reserved -= quantity;
     }
 
     public void restock(int quantity) {
         requirePositive(quantity);
         long updated = (long) onHand + quantity;
-        if (updated > Integer.MAX_VALUE) throw new IllegalStateException("Stock quantity exceeds the supported range");
+        if (updated > Integer.MAX_VALUE) throw new IllegalStateException("Số lượng tồn vượt mức cho phép");
         onHand = (int) updated;
     }
 
     public void adjustOnHand(int delta) {
-        if (delta == 0) throw new IllegalArgumentException("delta must not be zero");
+        if (delta == 0) throw new IllegalArgumentException("Chênh lệch phải khác 0");
         long updated = (long) onHand + delta;
         if (updated < reserved || updated > Integer.MAX_VALUE)
-            throw new IllegalStateException("Adjustment would violate reserved stock or quantity limits");
+            throw new IllegalStateException("Tồn mới thấp hơn số đang giữ hoặc vượt mức cho phép");
         onHand = (int) updated;
     }
 
     public void deduct(int quantity) {
         requirePositive(quantity);
         if (reserved < quantity || onHand < quantity)
-            throw new IllegalStateException("Insufficient reserved stock to deduct");
+            throw new IllegalStateException("Số đang giữ không đủ để xuất kho");
         onHand -= quantity;
         reserved -= quantity;
     }
 
     private static void requirePositive(int quantity) {
-        if (quantity <= 0) throw new IllegalArgumentException("quantity must be positive");
+        if (quantity <= 0) throw new IllegalArgumentException("Số lượng phải lớn hơn 0");
     }
 
     private static void validateStock(int onHand, int reserved) {

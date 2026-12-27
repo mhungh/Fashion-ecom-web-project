@@ -52,6 +52,7 @@ psql -X -W -v ON_ERROR_STOP=1 --single-transaction -f database/migrations/V008__
 psql -X -W -v ON_ERROR_STOP=1 --single-transaction -f database/migrations/V009__email_outbox.sql
 psql -X -W -v ON_ERROR_STOP=1 --single-transaction -f database/migrations/V010__vnpay_sandbox.sql
 psql -X -W -v ON_ERROR_STOP=1 --single-transaction -f database/migrations/V011__inventory_adjustment_requests.sql
+psql -X -W -v ON_ERROR_STOP=1 --single-transaction -f database/migrations/V012__inventory_adjustment_audit.sql
 ```
 
 Branch đã có schema 001/002: kiểm tra phiên bản và cấu trúc thật trước, chạy preflight rồi migration 003; không chạy lại baseline một cách mù quáng (baseline có đoạn import payment cũ). Nếu tìm thấy orphan/mismatch, dừng lại và xác minh mapping với người phụ trách; không xóa khách hàng/order/history để ép constraint thành công. Nếu validation fail, 003 rollback toàn bộ; không tự sửa dữ liệu.

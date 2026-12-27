@@ -8,13 +8,13 @@ public final class CheckoutCatalogDAO {
         String name;
         try(var s=c.prepareStatement("SELECT p.name,p.active FROM products p JOIN product_variants v ON v.product_id=p.id WHERE v.id=?"+(lock?" FOR SHARE OF p":""))){
             s.setLong(1,variant);try(var r=s.executeQuery()){
-                if(!r.next()||!r.getBoolean("active"))throw new ConflictException("Product is no longer available");
+                if(!r.next()||!r.getBoolean("active"))throw new ConflictException("Sản phẩm không còn bán");
                 name=r.getString("name");
             }
         }
         try(var s=c.prepareStatement("SELECT sku,color,size,price,active FROM product_variants WHERE id=?"+(lock?" FOR SHARE":""))){
             s.setLong(1,variant);try(var r=s.executeQuery()){
-                if(!r.next()||!r.getBoolean("active"))throw new ConflictException("Variant is no longer available");
+                if(!r.next()||!r.getBoolean("active"))throw new ConflictException("Biến thể không còn bán");
                 return new CanonicalLine(variant,r.getString("sku"),name,r.getString("color"),r.getString("size"),r.getBigDecimal("price"),quantity);
             }
         }

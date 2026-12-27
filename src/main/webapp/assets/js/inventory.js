@@ -18,19 +18,19 @@ root.querySelectorAll('form.stock-form').forEach(form=>form.addEventListener('su
   // Xử lý chung lỗi mạng, lỗi đọc JSON và lỗi do API trả về.
   try {
     // POST ID biến thể cùng delta dạng JSON. Gửi cookie cùng nguồn và mã CSRF trong header.
-    const response=await fetch(root.dataset.url,{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-CSRF-Token':root.dataset.csrf},body:JSON.stringify({requestId:form.dataset.requestId,variantId:Number(form.dataset.variant),delta})});
+    const response=await fetch(root.dataset.url,{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-CSRF-Token':root.dataset.csrf},body:JSON.stringify({requestId:form.dataset.requestId,variantId:Number(form.dataset.variant),delta,reason:form.elements.reason.value.trim()})});
     // Chờ trình duyệt chuyển nội dung JSON thành đối tượng JavaScript.
     const body=await response.json();
     // fetch vẫn trả phản hồi khi HTTP báo lỗi nên cần kiểm tra ok trước khi sửa bảng.
-    if(!response.ok)throw new Error(response.status===409?'Không điều chỉnh được: tồn mới sẽ thấp hơn số đang giữ, hoặc dữ liệu vừa thay đổi.':response.status===401?'Phiên đăng nhập đã hết hạn.':body.error||'Không thể cập nhật.');
+    if(!response.ok)throw new Error(response.status===401?'Phiên đăng nhập đã hết hạn.':body.error||'Không thể cập nhật.');
     // Tìm dòng tr gần nhất chứa biểu mẫu vừa gửi.
     const row=form.closest('tr');
     // Đọc ba giá trị máy chủ trả về và thay chữ ở ô có data-field tương ứng.
     ['onHand','reserved','available'].forEach(key=>row.querySelector('[data-field="'+key+'"]').textContent=body[key]);
     // Xóa chênh lệch đã nhập và báo cập nhật thành công.
-    delete form.dataset.sentDelta;form.reset();mark(row);say('Đã cập nhật '+row.querySelector('strong').textContent+': còn '+body.onHand+' trong kho.','success');
+    delete form.dataset.sentDelta;logAdjustment(row.querySelector('strong').textContent,delta,form.elements.reason.value.trim());form.reset();mark(row);say('Đã cập nhật '+row.querySelector('strong').textContent+': còn '+body.onHand+' trong kho.','success');
   // Báo lỗi và nhắc kiểm tra vì mất phản hồi không chứng minh giao dịch đã thất bại.
-  }catch(e){say(e.message+' Hãy kiểm tra tồn trước khi thử lại.','error');}
+  }catch(e){say(e.message.replace(/\.?$/,'.')+' Hãy kiểm tra tồn trước khi thử lại.','error');}
   // Luôn mở lại nút dù thao tác thành công hay có lỗi.
   finally{button.disabled=false;}
 }));
@@ -50,4 +50,11 @@ if(table){
     rows.forEach(r=>{r.hidden=!((!low.checked||r.dataset.low)&&r.cells[0].textContent.toLocaleLowerCase('vi').includes(word));if(!r.hidden)shown++;});
     document.getElementById('stock-count').textContent=shown+' / '+rows.length+' mặt hàng';document.getElementById('stock-empty').hidden=shown>0;};
   search.addEventListener('input',apply);low.addEventListener('change',apply);apply();
+}
+// Thêm dòng vừa chỉnh lên đầu lịch sử để không phải tải lại trang.
+function logAdjustment(sku,delta,reason){
+  const row=document.createElement('tr'),now=new Date().toLocaleString('en-GB',{timeZone:'Asia/Ho_Chi_Minh',day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'}).replace(',','');
+  [['Lúc',now],['SKU',sku],['Chênh lệch',(delta>0?'+':'')+delta],['Người chỉnh','Bạn'],['Lý do',reason||'—']].forEach(([label,text])=>{
+    const td=document.createElement('td');td.dataset.label=label;td.textContent=text;if(label==='Chênh lệch')td.className='num';row.append(td);});
+  document.getElementById('adjustment-rows').prepend(row);document.getElementById('adjustment-empty').hidden=true;
 }

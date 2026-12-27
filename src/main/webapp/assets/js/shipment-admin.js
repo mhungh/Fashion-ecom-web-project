@@ -6,17 +6,8 @@
   document.querySelectorAll('[data-shipment-state]').forEach(b => {
     b.dataset.state = b.dataset.shipmentState; b.textContent = SHIPMENT_LABELS[b.dataset.state] || b.dataset.state;
   });
-  const filter = $('shipment-filter'), search = $('shipment-search'), rows = [...$('shipment-rows').rows];
-  Object.entries(SHIPMENT_LABELS).forEach(([value, text]) => filter.append(new Option(text, value)));
-  const wanted = new URLSearchParams(location.search).get('status');
-  if (wanted in SHIPMENT_LABELS) filter.value = wanted;
-  function apply() {
-    const word = search.value.trim().toLocaleLowerCase('vi'); let shown = 0;
-    rows.forEach(r => { r.hidden = !((!filter.value || r.dataset.status === filter.value) && r.textContent.toLocaleLowerCase('vi').includes(word)); if (!r.hidden) shown++; });
-    $('shipment-count').textContent = shown + ' / ' + rows.length + ' vận đơn gần đây (tối đa 100).';
-    $('shipment-empty').hidden = shown > 0;
-  }
-  filter.addEventListener('change', apply); search.addEventListener('input', apply); apply();
+  const filter = $('shipment-filter');
+  filter.elements.status.addEventListener('change', () => filter.submit());
   // Kết quả của lần thao tác trước, hiện sau khi trang tải lại dữ liệu mới từ máy chủ.
   const done = sessionStorage.getItem('shipment-done');
   if (done) { sessionStorage.removeItem('shipment-done'); notice(done, 'success'); }

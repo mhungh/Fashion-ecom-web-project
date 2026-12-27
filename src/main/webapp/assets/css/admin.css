@@ -38,10 +38,15 @@
 .admin-body .order-badge,.order-money dd{white-space:nowrap}
 .admin-body tr.is-open{background:#f1f4ec}
 .admin-body tbody tr:hover{background:#faf9f5}
-.stock-form{display:flex;gap:.5rem;margin:0}.stock-form input{width:6rem}
+.stock-form{display:flex;gap:.5rem;margin:0}.stock-form input{width:5.5rem}.stock-form .stock-reason{width:10rem}
 .stock-low{color:var(--warn);font-weight:700}.stock-tag{display:block;color:var(--warn);font-size:.78rem}.stock-tag:empty{display:none}
 .admin-body .narrow-card{max-width:640px;margin-left:0}
-.admin-body .account-card h2{margin-top:1.8rem}
+.admin-body .account-card h2{margin-top:1.8rem}.admin-body .account-card h2:first-child{margin-top:0}
+.admin-body #product-list{max-height:460px}
+.pager{display:flex;gap:.8rem;align-items:center;margin-top:1rem}.pager[hidden]{display:none}
+.record span small{display:block;color:var(--muted)}
+.record .no-image{width:48px;height:58px;flex:none;display:grid;place-items:center;text-align:center;font-size:.62rem;line-height:1.2;color:var(--muted);background:#f0efe8;border-radius:4px}
+.record span:not(.no-image){flex:1}
 /* Các bước của đơn hàng. */
 .order-steps{display:flex;list-style:none;margin:1rem 0;padding:0;gap:.3rem}
 .order-steps li{flex:1;border-top:4px solid var(--border);padding-top:.4rem;font-size:.82rem;color:var(--muted)}
@@ -60,6 +65,7 @@
   .stack-table td::before{content:attr(data-label);color:var(--muted);font-size:.82rem;text-align:left;flex-shrink:0}
   .stack-table td:not([data-label])::before{content:none}
   .admin-body .stack-table td{flex-wrap:wrap}.stack-table td>small,.stack-table .commerce-muted{flex-basis:100%;margin:0}
+  .stock-form{flex-wrap:wrap;justify-content:flex-end}.stock-form .stock-reason{flex:1 1 8rem}
   .admin-user{font-size:.82rem;gap:.3rem .8rem}
   .toolbar label{flex-basis:100%}
   .admin-body input,.admin-body select,.admin-body textarea{font-size:16px}

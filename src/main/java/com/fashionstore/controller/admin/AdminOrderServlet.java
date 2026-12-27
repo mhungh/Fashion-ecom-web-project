@@ -2,7 +2,7 @@
 package com.fashionstore.controller.admin;
 
 // Sử dụng các lớp nội bộ của cửa hàng, API Servlet của Tomcat.
-import com.fashionstore.dto.SessionUser;
+import com.fashionstore.dto.*;
 import com.fashionstore.enums.OrderStatus;
 import com.fashionstore.service.*;
 import com.fashionstore.controller.CatalogHttp;
@@ -29,7 +29,12 @@ public final class AdminOrderServlet extends HttpServlet {
         AdminApiSupport.actor(req);
         // Có id thì trả chi tiết đơn đó, không có thì trả các đơn gần đây theo limit.
         Long id = CatalogHttp.optionalId(req, "id");
-        AdminApiSupport.json(resp, id == null ? service.list(CatalogHttp.integer(req, "limit", 50)) : service.get(id));
+        if (id != null) AdminApiSupport.json(resp, service.get(id));
+        // Có page thì tìm kiếm và phân trang, không có thì giữ cách trả mảng như trước.
+        else if (req.getParameter("page") != null) AdminApiSupport.json(resp, service.search(new OrderFilter(
+                AdminApiSupport.option(req, "status", OrderStatus.class), req.getParameter("q"),
+                AdminApiSupport.option(req, "todo", OrderFilter.Todo.class)), CatalogHttp.integer(req, "page", 1), 20));
+        else AdminApiSupport.json(resp, service.list(CatalogHttp.integer(req, "limit", 50)));
     }
     // POST xử lý yêu cầu thay đổi dữ liệu sau các bước kiểm tra của filter.
     @Override protected void doPost(HttpServletRequest req, HttpServletResponse resp) throws IOException {

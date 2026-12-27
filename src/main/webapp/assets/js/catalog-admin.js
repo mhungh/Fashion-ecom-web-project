@@ -31,10 +31,14 @@ function action(label,callback,done) {
   const b=document.createElement('button'); b.type='button'; b.className='secondary'; b.textContent=label;
   b.addEventListener('click',()=>run(callback,done)); return b;
 }
-function record(container,text,edit,remove,image,done) {
+function noImage(text){const box=document.createElement('span');box.className='no-image';box.textContent=text;return box;}
+function record(container,text,edit,remove,image,done,detail,thumb) {
   const row=document.createElement('div');row.className='record';
-  if(image && image.startsWith('https://')) { const img=document.createElement('img');img.src=image;img.alt='';img.referrerPolicy='no-referrer';row.append(img); }
-  const name=document.createElement('span');name.textContent=text;row.append(name,action('Sửa',edit,done));
+  if(image && image.startsWith('https://')) { const img=document.createElement('img');img.src=image;img.alt='';img.referrerPolicy='no-referrer';img.loading='lazy';img.addEventListener('error',()=>img.replaceWith(noImage('Ảnh lỗi')));row.append(img); }
+  else if(thumb)row.append(noImage('Chưa có ảnh'));
+  const name=document.createElement('span');name.textContent=text;
+  if(detail){const small=document.createElement('small');small.textContent=detail;name.append(small);}
+  row.append(name,action('Sửa',edit,done));
   if(remove)row.append(action('Xóa',remove));container.append(row);
 }
 function setBusy(value) {
@@ -57,11 +61,20 @@ async function categories() {
   }
   if(Array.from(select.options).some(o=>o.value===previous))select.value=previous;
 }
+let productRequest=0;
 async function products() {
-  const list=await api('products?page='+page+'&size=20');
+  const mine=++productRequest;
+  const data=await api('products?'+new URLSearchParams({q:$('product-search').value.trim(),page:String(page),size:'20'}));
+  if(mine!==productRequest)return; // đã có lần tìm mới hơn
+  page=data.page;hasNext=page*data.size<data.total;
   $('product-list').replaceChildren();$('page-number').textContent=String(page);
-  hasNext=list.length===20;
-  for(const p of list)record($('product-list'),p.name+(p.active?'':' (nháp/ẩn)'),()=>selectProduct(p.id),null,null,'');
+  $('product-count').textContent=data.total+' sản phẩm';
+  for(const p of data.rows){
+    const price=p.price==null?'chưa có giá':'từ '+new Intl.NumberFormat('vi-VN').format(p.price)+' ₫';
+    record($('product-list'),p.name+(p.active?'':' (nháp/ẩn)'),()=>selectProduct(p.id),null,p.imageUrl,'',
+      p.categoryName+' · '+p.variants+' biến thể · '+price,true);
+  }
+  if(!busy){$('prev').disabled=page<=1;$('next').disabled=!hasNext;}
 }
 async function selectProduct(idValue) {
   const product=await api('products?id='+idValue);
@@ -97,4 +110,6 @@ bind(forms.variants,async f=>{if(!selectedProduct)return;await api('variants',{i
 bind(forms.images,async f=>{if(!selectedProduct)return;await api('product-images',{action:'save',id:id(f),productId:selectedProduct,imageUrl:val(f,'imageUrl'),sortOrder:num(f,'sortOrder'),primary:flag(f,'primary')});await selectProduct(selectedProduct);});
 $('prev').addEventListener('click',()=>run(async()=>{if(page>1){page--;await products();}},''));
 $('next').addEventListener('click',()=>run(async()=>{if(hasNext){page++;await products();}},''));
+let typing;
+$('product-search').addEventListener('input',()=>{clearTimeout(typing);typing=setTimeout(()=>{page=1;products().catch(e=>status(e.message,true));},300);});
 run(async()=>{await categories();await products();},'');

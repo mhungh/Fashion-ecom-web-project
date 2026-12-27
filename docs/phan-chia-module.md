@@ -48,7 +48,7 @@ Khi nhiều DAO cùng xử lý một đơn, truyền cùng c cho tất cả. DAO
 
 ## Bật thử trên máy của nhóm
 
-- Nếu DB đã đến V009, chạy [V010](../database/migrations/V010__vnpay_sandbox.sql) và [V011](../database/migrations/V011__inventory_adjustment_requests.sql), mỗi tệp một giao dịch, trên DB thử. Với DB mới, làm theo [hướng dẫn DB](database-setup.md).
+- Nếu DB đã đến V009, chạy [V010](../database/migrations/V010__vnpay_sandbox.sql) và [V011](../database/migrations/V011__inventory_adjustment_requests.sql), [V012](../database/migrations/V012__inventory_adjustment_audit.sql), mỗi tệp một giao dịch, trên DB thử. Với DB mới, làm theo [hướng dẫn DB](database-setup.md).
 - Đặt các biến trong [.env.example](../.env.example) vào môi trường chạy Tomcat hoặc cấu hình Run của IDE. Java không tự đọc .env. Không đưa mật khẩu hay khóa ký vào Git.
 - Gửi thư: đặt các biến MAIL_* theo [email-notifications](email-notifications.md).
 - Dùng mã website và khóa ký Sandbox cho VNP_TMN_CODE và VNP_HASH_SECRET. Ví dụ nếu triển khai WAR tại https://demo.example.org/fashion-ecommerce, đặt VNP_RETURN_URL=https://demo.example.org/fashion-ecommerce/payment/vnpay/return và đăng ký IPN https://demo.example.org/fashion-ecommerce/payment/vnpay/ipn với VNPay. Thay tên miền ví dụ bằng HTTPS công khai mà cổng gọi được. Không cấu hình thì giao diện chỉ cho COD.

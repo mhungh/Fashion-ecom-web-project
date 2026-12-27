@@ -286,9 +286,9 @@ Thứ tự khai báo trong `web.xml`, áp dụng cho `/api/admin/*`:
 100  public void markShipped() { requireStatus(OrderStatus.PROCESSING); status = OrderStatus.SHIPPED; }
 101  public void markDelivered() { requireStatus(OrderStatus.SHIPPED); status = OrderStatus.DELIVERED; }
 103  public void cancel(String reason) {
-104      if (reason == null || reason.isBlank()) throw new IllegalArgumentException("cancellation reason is required");
+104      if (reason == null || reason.isBlank()) throw new IllegalArgumentException("Cần nhập lý do hủy");
 105      if (status != OrderStatus.PENDING && status != OrderStatus.CONFIRMED && status != OrderStatus.PROCESSING)
-106          throw new IllegalStateException("Order cannot be cancelled from " + status);
+106          throw new IllegalStateException("Không hủy được đơn đang ở trạng thái " + status);
 107      status = OrderStatus.CANCELLED;
 108  }
 ```
@@ -296,7 +296,7 @@ Thứ tự khai báo trong `web.xml`, áp dụng cho `/api/admin/*`:
 ```java
 // model/Order.java
 120  private void requireStatus(OrderStatus expected) {
-121      if (status != expected) throw new IllegalStateException("Order transition is not allowed from " + status);
+121      if (status != expected) throw new IllegalStateException("Không chuyển được trạng thái đơn từ " + status);
 122  }
 ```
 
@@ -315,7 +315,7 @@ Thứ tự khai báo trong `web.xml`, áp dụng cho `/api/admin/*`:
 113      Objects.requireNonNull(shippingFee, "shippingFee");
 114      if (subtotal.signum() < 0 || discount.signum() < 0 || discount.compareTo(subtotal) > 0
 115              || shippingFee.signum() < 0)
-116          throw new IllegalArgumentException("Invalid order amounts");
+116          throw new IllegalArgumentException("Số tiền của đơn không hợp lệ");
 117      return subtotal.subtract(discount).add(shippingFee);
 118  }
 ```
@@ -325,7 +325,7 @@ Thứ tự khai báo trong `web.xml`, áp dụng cho `/api/admin/*`:
 124  private record Amounts(BigDecimal subtotal, BigDecimal discount, BigDecimal shippingFee, BigDecimal total) {
 125      private Amounts {
 126          if (total == null || total.compareTo(calculatePayableAmount(subtotal, discount, shippingFee)) != 0)
-127              throw new IllegalArgumentException("Order total does not match its amount breakdown");
+127              throw new IllegalArgumentException("Tổng tiền không khớp các khoản của đơn");
 128      }
 129  }
 ```
@@ -347,12 +347,12 @@ Thứ tự khai báo trong `web.xml`, áp dụng cho `/api/admin/*`:
  52  public int getAvailable() { return available(); }  // Cho phép JSP đọc item.available và Jackson xuất trường available.
  54  public void reserve(int quantity) {
  55      requirePositive(quantity);
- 56      if (available() < quantity) throw new IllegalStateException("Insufficient available stock");
+ 56      if (available() < quantity) throw new IllegalStateException("Không đủ hàng để bán");
  57      reserved += quantity;
  58  }
  60  public void release(int quantity) {
  61      requirePositive(quantity);
- 62      if (reserved < quantity) throw new IllegalStateException("Reserved stock is insufficient");
+ 62      if (reserved < quantity) throw new IllegalStateException("Số đang giữ không đủ để nhả");
  63      reserved -= quantity;
  64  }
 ```
@@ -360,21 +360,21 @@ Thứ tự khai báo trong `web.xml`, áp dụng cho `/api/admin/*`:
 ```java
 // model/InventoryItem.java
  73  public void adjustOnHand(int delta) {
- 74      if (delta == 0) throw new IllegalArgumentException("delta must not be zero");
+ 74      if (delta == 0) throw new IllegalArgumentException("Chênh lệch phải khác 0");
  75      long updated = (long) onHand + delta;
  76      if (updated < reserved || updated > Integer.MAX_VALUE)
- 77          throw new IllegalStateException("Adjustment would violate reserved stock or quantity limits");
+ 77          throw new IllegalStateException("Tồn mới thấp hơn số đang giữ hoặc vượt mức cho phép");
  78      onHand = (int) updated;
  79  }
  81  public void deduct(int quantity) {
  82      requirePositive(quantity);
  83      if (reserved < quantity || onHand < quantity)
- 84          throw new IllegalStateException("Insufficient reserved stock to deduct");
+ 84          throw new IllegalStateException("Số đang giữ không đủ để xuất kho");
  85      onHand -= quantity;
  86      reserved -= quantity;
  87  }
  89  private static void requirePositive(int quantity) {
- 90      if (quantity <= 0) throw new IllegalArgumentException("quantity must be positive");
+ 90      if (quantity <= 0) throw new IllegalArgumentException("Số lượng phải lớn hơn 0");
  91  }
  93  private static void validateStock(int onHand, int reserved) {
  94      if (onHand < 0 || reserved < 0 || reserved > onHand)
@@ -399,7 +399,7 @@ Thứ tự khai báo trong `web.xml`, áp dụng cho `/api/admin/*`:
  68  public BigDecimal lineTotal() { return calculateLineTotal(unitPrice, quantity); }
  70  public static BigDecimal calculateLineTotal(BigDecimal price, int quantity) {
  71      if (price == null || price.signum() < 0 || quantity <= 0)
- 72          throw new IllegalArgumentException("price must be non-negative and quantity must be positive");
+ 72          throw new IllegalArgumentException("Giá không được âm và số lượng phải lớn hơn 0");
  73      return price.multiply(BigDecimal.valueOf(quantity));
  74  }
 ```
@@ -415,7 +415,7 @@ Thứ tự khai báo trong `web.xml`, áp dụng cho `/api/admin/*`:
 // model/Shipment.java
  57  public void changeStatus(ShipmentStatus target) {
  58      if (target == null || !isAllowed(status, target))
- 59          throw new IllegalStateException("Shipment transition is not allowed");
+ 59          throw new IllegalStateException("Vận đơn không chuyển được sang trạng thái này");
  60      status = target;
  61  }
  63  public static boolean isAllowed(ShipmentStatus from, ShipmentStatus to) {
@@ -579,16 +579,19 @@ Giống `OrderDAO.transition`, thêm giờ xuất hoặc giờ giao. Biến `tim
 
 ```java
 // dao/InventoryAdjustmentDAO.java
-  9  public boolean insert(Connection c, UUID requestId, long variantId, int delta) throws SQLException {
- 10      try (PreparedStatement ps = c.prepareStatement(
- 11              "INSERT INTO inventory_adjustment_requests(request_id,variant_id,delta) VALUES (?,?,?) " +
- 12                      "ON CONFLICT (request_id) DO NOTHING")) {
- 13          ps.setObject(1, requestId); ps.setLong(2, variantId); ps.setInt(3, delta);
- 14          return ps.executeUpdate() == 1;
- 15      }
- 16  }
+ 12  public boolean insert(Connection c, UUID requestId, long variantId, int delta, Long staffId, String reason) throws SQLException {
+ 13      try (PreparedStatement ps = c.prepareStatement(
+ 14              "INSERT INTO inventory_adjustment_requests(request_id,variant_id,delta,staff_id,reason) VALUES (?,?,?,?,?) " +
+ 15                      "ON CONFLICT (request_id) DO NOTHING")) {
+ 16          ps.setObject(1, requestId); ps.setLong(2, variantId); ps.setInt(3, delta);
+ 17          ps.setObject(4, staffId, Types.BIGINT); ps.setString(5, reason);
+ 18          return ps.executeUpdate() == 1;
+ 19      }
+ 20  }
 ```
 
+
+Mỗi dòng còn lưu `staff_id` và `reason` (V012), nên biết ai chỉnh và vì sao. Trang Tồn kho hiện 30 lần gần nhất.
 
 `request_id` là khóa chính. Gửi lại cùng mã thì `ON CONFLICT DO NOTHING` không thêm dòng, hàm trả `false`.
 
@@ -603,19 +606,19 @@ Giống `OrderDAO.transition`, thêm giờ xuất hoặc giờ giao. Biến `tim
 ```java
 // service/ShipmentService.java
  47  public Shipment create(long orderId, String carrier, String tracking) {
- 49      String cleanCarrier = CommonValidation.required(carrier, "carrier", 100);
- 51      String cleanTracking = CommonValidation.required(tracking, "trackingNumber", 150);
+ 49      String cleanCarrier = CommonValidation.required(carrier, "Đơn vị vận chuyển", 100);
+ 51      String cleanTracking = CommonValidation.required(tracking, "Mã vận đơn", 150);
  53      return transactions.inTransaction(c -> {
  55          Order order = requireOrder(c, orderId);
  57          if (order.status() != OrderStatus.PROCESSING)
- 59              throw new ConflictException("Shipment requires a PROCESSING order");
+ 59              throw new ConflictException("Chỉ tạo vận đơn khi đơn đang chuẩn bị");
  61          if (shipments.findByOrder(c, orderId) != null)
- 63              throw new ConflictException("Order already has a shipment");
+ 63              throw new ConflictException("Đơn đã có vận đơn");
  64          try {
  66              long id = shipments.insert(c, orderId, cleanCarrier, cleanTracking);
  68              return shipments.findById(c, id);
  70          } catch (SQLException e) {
- 72              if ("23505".equals(e.getSQLState())) throw new ConflictException("Order already has a shipment");
+ 72              if ("23505".equals(e.getSQLState())) throw new ConflictException("Đơn đã có vận đơn");
  74              throw e;
  75          }
  76      });
@@ -637,18 +640,18 @@ Giống `OrderDAO.transition`, thêm giờ xuất hoặc giờ giao. Biến `tim
 ```java
 // service/ShipmentService.java
  80  public Shipment transition(long shipmentId, ShipmentStatus target, long actor, String reason) {
- 82      if (target == null) throw new ValidationException("target status is required");
+ 82      if (target == null) throw new ValidationException("Thiếu trạng thái cần chuyển tới");
  84      return transactions.inTransaction(c -> {
  86          Shipment current = shipments.findById(c, shipmentId);
- 88          if (current == null) throw new NotFoundException("Shipment not found");
+ 88          if (current == null) throw new NotFoundException("Không tìm thấy vận đơn");
  90          Order order = requireOrder(c, current.orderId()); // lock order before side effects
  91          if (target == ShipmentStatus.CANCELLED)
- 92              throw new ConflictException("Cancel the order to cancel its pending shipment");
+ 92              throw new ConflictException("Muốn hủy vận đơn chờ thì hủy đơn hàng");
  93          ShipmentStatus from = current.status();
  94          try {
  95              current.changeStatus(target);
  96          } catch (IllegalStateException e) {
- 97              throw new ConflictException("Shipment transition is not allowed");
+ 97              throw new ConflictException("Vận đơn không chuyển được sang trạng thái này");
  98          }
 100          if (from == ShipmentStatus.PENDING && target == ShipmentStatus.SHIPPED) {
 102              dispatch(c, current, order, from, actor, reason);
@@ -686,15 +689,15 @@ Giống `OrderDAO.transition`, thêm giờ xuất hoặc giờ giao. Biến `tim
 125      try {
 126          order.markShipped();
 127      } catch (IllegalStateException e) {
-128          throw new ConflictException("Dispatch requires a PROCESSING order");
+128          throw new ConflictException("Chỉ xuất kho khi đơn đang chuẩn bị");
 129      }
 130      if (!orders.transition(c, order.id(), OrderStatus.PROCESSING, OrderStatus.SHIPPED))
-132          throw new ConflictException("Order was changed concurrently");
+132          throw new ConflictException("Đơn vừa được người khác cập nhật, hãy tải lại");
 134      for (OrderItem item : items.findByOrder(c, order.id()).stream()
 136              .sorted(OrderItem.STOCK_LOCK_ORDER).toList()) {
 138          inventory.deduct(c, item.variantId(), item.quantity());
 139      }
-141      history.append(c, order.id(), OrderStatus.PROCESSING, OrderStatus.SHIPPED, actor, CommonValidation.reason(reason, "Shipment operation"));
+141      history.append(c, order.id(), OrderStatus.PROCESSING, OrderStatus.SHIPPED, actor, CommonValidation.reason(reason, "Cập nhật vận đơn"));
 142      emails.enqueue(c, order.id(), OrderStatus.SHIPPED);
 143  }
 ```
@@ -722,16 +725,16 @@ Giống `OrderDAO.transition`, thêm giờ xuất hoặc giờ giao. Biến `tim
 146  private void deliver(Connection c, Shipment shipment, Order order, ShipmentStatus shipmentFrom,
 147                       long actor, String reason) throws SQLException {
 148      if (shipmentFrom != ShipmentStatus.SHIPPED && shipmentFrom != ShipmentStatus.IN_TRANSIT)
-149          throw new ConflictException("Only an active shipped shipment can be delivered");
+149          throw new ConflictException("Chỉ xác nhận giao khi vận đơn đã xuất kho");
 151      changeShipment(c, shipment.id(), shipmentFrom, ShipmentStatus.DELIVERED);
 153      try {
 154          order.markDelivered();
 155      } catch (IllegalStateException e) {
-156          throw new ConflictException("Only a SHIPPED order can be delivered");
+156          throw new ConflictException("Chỉ xác nhận giao khi đơn đã gửi hàng");
 157      }
 158      if (!orders.transition(c, order.id(), OrderStatus.SHIPPED, OrderStatus.DELIVERED))
-160          throw new ConflictException("Order was changed concurrently");
-162      history.append(c, order.id(), OrderStatus.SHIPPED, OrderStatus.DELIVERED, actor, CommonValidation.reason(reason, "Shipment operation"));
+160          throw new ConflictException("Đơn vừa được người khác cập nhật, hãy tải lại");
+162      history.append(c, order.id(), OrderStatus.SHIPPED, OrderStatus.DELIVERED, actor, CommonValidation.reason(reason, "Cập nhật vận đơn"));
 164  }
 ```
 
@@ -746,11 +749,11 @@ Giống `OrderDAO.transition`, thêm giờ xuất hoặc giờ giao. Biến `tim
 // service/InventoryService.java
  87  private void mutate(Connection c, long variantId, int quantity, Mutation operation) {
  89      CommonValidation.id(variantId, "variantId");
- 91      if (quantity <= 0) throw new ValidationException("quantity must be positive");
+ 91      if (quantity <= 0) throw new ValidationException("Số lượng phải lớn hơn 0");
  93      CommonValidation.callerTransaction(c, "Inventory mutation");
  94      try {
  95          InventoryItem item = dao.findByVariant(c, variantId);
- 96          if (item == null) throw new ConflictException("Inventory item not found");
+ 96          if (item == null) throw new ConflictException("Không tìm thấy mặt hàng trong kho");
  97          try {
  98              switch (operation) {
  99                  case RESERVE -> item.reserve(quantity);
@@ -765,7 +768,7 @@ Giống `OrderDAO.transition`, thêm giờ xuất hoặc giờ giao. Biến `tim
 111              case RELEASE -> dao.release(c, variantId, quantity);
 113              case DEDUCT -> dao.deduct(c, variantId, quantity);
 114          };
-116          if (!changed) throw new ConflictException("Stock changed or quantity is unavailable");
+116          if (!changed) throw new ConflictException("Tồn kho vừa thay đổi hoặc không đủ hàng");
 118      } catch (SQLException e) {
 120          throw new DataAccessException("Inventory operation failed", e);
 121      }
@@ -804,16 +807,16 @@ Nếu ai đó gọi `deduct` với kết nối đang bật auto-commit, SKU đ�
 
 ```java
 // service/InventoryService.java
- 39  public InventoryItem adjust(UUID requestId, long variantId, int delta) {
- 40      if (requestId == null) throw new ValidationException("requestId is required");
+ 39  public InventoryItem adjust(UUID requestId, long variantId, int delta, Long staffId, String reason) {
+ 40      if (requestId == null) throw new ValidationException("Thiếu mã yêu cầu requestId");
  42      CommonValidation.id(variantId, "variantId");
- 44      if (delta == 0) throw new ValidationException("delta must not be zero");
+ 44      if (delta == 0) throw new ValidationException("Chênh lệch phải khác 0");
  46      return transactions.inTransaction(c -> {
  47          InventoryItem item = dao.findByVariant(c, variantId);
- 48          if (item == null) throw new ConflictException("Inventory item not found");
- 50          if (!adjustments.insert(c, requestId, variantId, delta)) {
+ 48          if (item == null) throw new ConflictException("Không tìm thấy mặt hàng trong kho");
+ 50          if (!adjustments.insert(c, requestId, variantId, delta, staffId, CommonValidation.reason(reason, null))) {
  51              if (!adjustments.matches(c, requestId, variantId, delta))
- 52                  throw new ConflictException("requestId was already used for a different adjustment");
+ 52                  throw new ConflictException("Mã yêu cầu đã dùng cho một lần điều chỉnh khác");
  53              return dao.findByVariant(c, variantId);
  54          }
  55          try {
@@ -822,7 +825,7 @@ Nếu ai đó gọi `deduct` với kết nối đang bật auto-commit, SKU đ�
  58              throw new ConflictException(e.getMessage());
  59          }
  61          if (!dao.adjustOnHand(c, variantId, delta))
- 63              throw new ConflictException("Inventory adjustment conflicts with reserved stock or missing SKU");
+ 63              throw new ConflictException("Tồn mới thấp hơn số đang giữ, hoặc SKU không còn");
  65          return dao.findByVariant(c, variantId);
  66      });
  67  }
@@ -849,17 +852,17 @@ Hàm này không có URL riêng. `CheckoutService` của phần checkout gọi n
 146      Objects.requireNonNull(c); Objects.requireNonNull(validator);
 148      callerTransaction(c, "createOrder");
 150      if (request == null || request.lines() == null || request.lines().isEmpty())
-152          throw new ValidationException("At least one item is required");
+152          throw new ValidationException("Đơn cần ít nhất một sản phẩm");
 154      ValidatedOrder validated = validator.validate(c, request);
 156      if (validated == null || validated.customerId() != request.sessionCustomerId())
-158          throw new ValidationException("Validated customer does not match the authenticated customer");
+158          throw new ValidationException("Khách hàng không khớp phiên đăng nhập");
 160      List<CanonicalLine> lines = aggregateAndValidate(validated.lines());
 162      assertRequestedQuantities(request.lines(), lines);
 164      BigDecimal subtotal = lines.stream().map(line -> OrderItem.calculateLineTotal(line.unitPrice(), line.quantity()))
 166              .reduce(BigDecimal.ZERO, BigDecimal::add);
 168      money(validated.discount(), "discount"); money(validated.shippingFee(), "shippingFee");
 170      BigDecimal total = Order.calculatePayableAmount(subtotal, validated.discount(), validated.shippingFee());
-172      if (total.signum() < 0) throw new ValidationException("Order total must not be negative");
+172      if (total.signum() < 0) throw new ValidationException("Tổng tiền không được âm");
 173      try {
 176          for (CanonicalLine line : lines) inventory.reserve(c, line.variantId(), line.quantity());
 178          Order draft = new Order(0, "ORD-" + UUID.randomUUID(), validated.customerId(), null,
@@ -872,7 +875,7 @@ Hàm này không có URL riêng. `CheckoutService` của phần checkout gọi n
 192              items.insert(c, new OrderItem(0, orderId, line.variantId(), line.sku(), line.productName(),
 194                      line.color(), line.size(), line.unitPrice(), line.quantity()));
 195          }
-197          history.append(c, orderId, null, OrderStatus.PENDING, null, "Created by checkout");
+197          history.append(c, orderId, null, OrderStatus.PENDING, null, "Khách đặt hàng");
 199          emails.enqueue(c, orderId, OrderStatus.PENDING);
 201          return orderId;
 203      } catch (SQLException e) {
@@ -905,15 +908,15 @@ Hàm này không có URL riêng. `CheckoutService` của phần checkout gọi n
 ```java
 // service/OrderService.java
 210  private List<CanonicalLine> aggregateAndValidate(List<CanonicalLine> source) {
-212      if (source == null || source.isEmpty()) throw new ValidationException("Validated items are required");
+212      if (source == null || source.isEmpty()) throw new ValidationException("Thiếu dòng hàng đã kiểm tra");
 214      Map<Long, CanonicalLine> aggregate = new HashMap<>();
 216      for (CanonicalLine line : source) {
 218          validateLine(line);
 220          aggregate.merge(line.variantId(), line, (a, b) -> {
-222              if (!sameSnapshot(a, b)) throw new ValidationException("Conflicting SKU snapshots");
+222              if (!sameSnapshot(a, b)) throw new ValidationException("Thông tin SKU không thống nhất");
 224              try { return new CanonicalLine(a.variantId(), a.sku(), a.productName(), a.color(), a.size(),
 226                      a.unitPrice(), Math.addExact(a.quantity(), b.quantity())); }
-228              catch (ArithmeticException e) { throw new ValidationException("Quantity is too large"); }
+228              catch (ArithmeticException e) { throw new ValidationException("Số lượng quá lớn"); }
 229          });
 230      }
 232      return aggregate.values().stream()
@@ -929,24 +932,24 @@ Hàm này không có URL riêng. `CheckoutService` của phần checkout gọi n
 ```java
 // service/OrderService.java
  67  public Order transition(long id, OrderStatus target, long actorId, String reason) {
- 69      if (target == null) throw new ValidationException("target status is required");
+ 69      if (target == null) throw new ValidationException("Thiếu trạng thái cần chuyển tới");
  71      return transactions.inTransaction(c -> {
  73          Order current = requireOrder(c, id, true);
  75          var payment = new PaymentDAO().findByOrder(c,id,true);
  76          if (payment != null && payment.method() == com.fashionstore.enums.PaymentMethod.VNPAY
  77                  && payment.status() != com.fashionstore.enums.PaymentStatus.PAID
  78                  && target != OrderStatus.CANCELLED)
- 79              throw new ConflictException("VNPay payment not confirmed");
+ 79              throw new ConflictException("Đơn VNPay chưa được xác nhận thanh toán");
  80          if (target == OrderStatus.CANCELLED) return cancel(c, current, actorId, reason);
  81          OrderStatus from = current.status();
  82          try {
  83              switch (target) {
  84                  case CONFIRMED -> current.confirm();
  85                  case PROCESSING -> current.startProcessing();
- 86                  default -> throw new ConflictException("Order transition is not allowed");
+ 86                  default -> throw new ConflictException("Đơn không chuyển được sang trạng thái này");
  87              }
  88          } catch (IllegalStateException e) {
- 89              throw new ConflictException("Order transition is not allowed");
+ 89              throw new ConflictException("Đơn không chuyển được sang trạng thái này");
  90          }
  92          change(c, current.id(), from, target, actorId, reason);
  94          if (target == OrderStatus.CONFIRMED) emails.enqueue(c, current.id(), target);
@@ -971,20 +974,20 @@ Hàm này không có URL riêng. `CheckoutService` của phần checkout gọi n
 105      ShipmentStatus shipmentStatus = shipment == null ? null : shipment.status();
 106      if (shipmentStatus != null && shipmentStatus != ShipmentStatus.PENDING
 107              && shipmentStatus != ShipmentStatus.CANCELLED)
-108          throw new ConflictException("Order can no longer be cancelled");
+108          throw new ConflictException("Đơn không còn hủy được");
 109      OrderStatus from = current.status();
-110      String cancellationReason = CommonValidation.reason(reason, "Staff operation");
+110      String cancellationReason = CommonValidation.reason(reason, "Nhân viên cập nhật");
 111      try {
 112          current.cancel(cancellationReason);
 113      } catch (IllegalStateException e) {
-114          throw new ConflictException("Order can no longer be cancelled");
+114          throw new ConflictException("Đơn không còn hủy được");
 115      }
 117      new PaymentService(transactions).cancelPending(c, current.id());
 120      change(c, current.id(), from, OrderStatus.CANCELLED, actorId, cancellationReason);
 122      if (shipmentStatus == ShipmentStatus.PENDING) {
 123          shipment.changeStatus(ShipmentStatus.CANCELLED);
 124          if (!shipments.transition(c, shipment.id(), ShipmentStatus.PENDING, ShipmentStatus.CANCELLED))
-125              throw new ConflictException("Shipment was changed concurrently");
+125              throw new ConflictException("Vận đơn vừa được người khác cập nhật, hãy tải lại");
 126      }
 128      for (OrderItem item : items.findByOrder(c, current.id()).stream()
 130              .sorted(OrderItem.STOCK_LOCK_ORDER).toList()) {
@@ -1029,7 +1032,7 @@ Hàm này không có URL riêng. `CheckoutService` của phần checkout gọi n
  42              case "create" -> service.create(body.orderId(), body.carrier(), body.trackingNumber());
  44              case "transition" -> service.transition(body.shipmentId(), body.target(),
  46                      actor.staffId(), body.reason());
- 48              default -> throw new ValidationException("Unknown shipment action");
+ 48              default -> throw new ValidationException("Thao tác vận đơn không hợp lệ");
  49          };
  51          AdminApiSupport.json(resp, result);
  52      }
@@ -1060,19 +1063,23 @@ Hàm này không có URL riêng. `CheckoutService` của phần checkout gọi n
  27  @Override protected void doGet(HttpServletRequest req, HttpServletResponse resp) throws IOException {
  29      AdminApiSupport.actor(req);
  31      Long id = CatalogHttp.optionalId(req, "id");
- 32      AdminApiSupport.json(resp, id == null ? service.list(CatalogHttp.integer(req, "limit", 50)) : service.get(id));
- 33  }
- 35  @Override protected void doPost(HttpServletRequest req, HttpServletResponse resp) throws IOException {
- 37      SessionUser actor = AdminApiSupport.actor(req);
- 39      Transition body = AdminApiSupport.body(req, Transition.class);
- 41      AdminApiSupport.json(resp, service.transition(body.orderId(), body.target(),
- 43              actor.staffId(), body.reason()));
- 44  }
- 46  public record Transition(long orderId, OrderStatus target, String reason) {}
+ 32      if (id != null) AdminApiSupport.json(resp, service.get(id));
+ 34      else if (req.getParameter("page") != null) AdminApiSupport.json(resp, service.search(new OrderFilter(
+ 35              AdminApiSupport.option(req, "status", OrderStatus.class), req.getParameter("q"),
+ 36              AdminApiSupport.option(req, "todo", OrderFilter.Todo.class)), CatalogHttp.integer(req, "page", 1), 20));
+ 37      else AdminApiSupport.json(resp, service.list(CatalogHttp.integer(req, "limit", 50)));
+ 38  }
+ 40  @Override protected void doPost(HttpServletRequest req, HttpServletResponse resp) throws IOException {
+ 42      SessionUser actor = AdminApiSupport.actor(req);
+ 44      Transition body = AdminApiSupport.body(req, Transition.class);
+ 46      AdminApiSupport.json(resp, service.transition(body.orderId(), body.target(),
+ 48              actor.staffId(), body.reason()));
+ 49  }
+ 51  public record Transition(long orderId, OrderStatus target, String reason) {}
 ```
 
 
-`GET` không có `id` thì trả danh sách, có `id` thì trả chi tiết gồm đơn, dòng hàng, lịch sử, vận đơn, thanh toán.
+`GET` có `page` thì tìm kiếm và trả một trang 20 đơn kèm tổng số (`OrderDAO.search`). Không có `page` thì trả mảng như trước. Có `id` thì trả chi tiết gồm đơn, dòng hàng, lịch sử, vận đơn, thanh toán.
 
 ### 7.3. `AdminInventoryServlet` và các servlet mở trang
 
@@ -1088,8 +1095,10 @@ Hàm này không có URL riêng. `CheckoutService` của phần checkout gọi n
  35      request.setAttribute("stock", inventory.list());
  36      request.setAttribute("labels", inventory.labels());
  37      request.setAttribute("lowStock", com.fashionstore.dao.StaffDashboardDAO.LOW_STOCK);
- 39      AdminApiSupport.view(request, response, "inventory.jsp");
- 40  }
+ 38      request.setAttribute("adjustments", inventory.recentAdjustments(30));
+ 39      AdminApiSupport.dates(request);
+ 41      AdminApiSupport.view(request, response, "inventory.jsp");
+ 42  }
 ```
 
 
@@ -1161,7 +1170,7 @@ CheckoutServlet
 
 ```
 POST /api/admin/orders  {"orderId":1,"target":"CONFIRMED","reason":"..."}
-└─ AdminOrderServlet.doPost                   :35
+└─ AdminOrderServlet.doPost                   :40
    └─ OrderService.transition                 :67    mở giao dịch
       ├─ OrderDAO.findByIdForUpdate           :73    khóa đơn
       ├─ PaymentDAO.findByOrder               :75    chặn VNPay chưa trả tiền
@@ -1329,7 +1338,7 @@ Các lớp lỗi nghiệp vụ kế thừa `BusinessException`, là `RuntimeExce
 
 ## 11. Kiểm thử
 
-Test của Tân: `src/test/java/com/fashionstore/config/StaffOrderChecks.java`, chạy trên PostgreSQL thật. Lần chạy 27/12/2026: 33/33 unit, 35/35 tích hợp của cả dự án đều đạt.
+Test của Tân: `src/test/java/com/fashionstore/config/StaffOrderChecks.java`, chạy trên PostgreSQL thật. Lần chạy 27/12/2026: 33/33 unit, 40/40 tích hợp của cả dự án đều đạt.
 
 | Test | Chứng minh |
 |---|---|
@@ -1345,19 +1354,18 @@ Trường hợp hủy và xuất cùng lúc có `concurrentCancelAndDispatch` tr
 
 ```java
 // config/StaffOrderChecks.java
-235  void dashboardFollowsOrder() {
-236      StaffDashboardService dashboard = new StaffDashboardService(tx);
-237      SKU sku = sku(tx, 7);
-238      var before = dashboard.summary();
-239      long id = place(2, sku); // còn bán được 5, đúng ngưỡng sắp hết
-240      var placed = dashboard.summary();
-241      assertEquals(before.pendingOrders() + 1, placed.pendingOrders());
-242      assertEquals(before.lowStock() + 1, placed.lowStock());
-243      orders.transition(id, OrderStatus.CONFIRMED, staff, "Confirm");
-244      assertEquals(before.confirmedOrders() + 1, dashboard.summary().confirmedOrders());
-245      orders.transition(id, OrderStatus.PROCESSING, staff, "Prepare");
-246      assertEquals(before.ordersToShip() + 1, dashboard.summary().ordersToShip());
-247      long shipment = ship(id);
+236  void dashboardFollowsOrder() {
+237      StaffDashboardService dashboard = new StaffDashboardService(tx);
+238      SKU sku = sku(tx, 7);
+239      var before = dashboard.summary();
+240      long id = place(2, sku); // còn bán được 5, đúng ngưỡng sắp hết
+241      var placed = dashboard.summary();
+242      assertEquals(before.pendingOrders() + 1, placed.pendingOrders());
+243      assertEquals(before.lowStock() + 1, placed.lowStock());
+244      orders.transition(id, OrderStatus.CONFIRMED, staff, "Confirm");
+245      assertEquals(before.confirmedOrders() + 1, dashboard.summary().confirmedOrders());
+246      orders.transition(id, OrderStatus.PROCESSING, staff, "Prepare");
+247      assertEquals(before.ordersToShip() + 1, dashboard.summary().ordersToShip());
 ```
 
 
@@ -1411,6 +1419,5 @@ Không. `OrderService.transition` dòng 86 từ chối mọi trạng thái ngoà
 ## 13. Giới hạn, nói thẳng khi được hỏi
 
 - **Hàng hoàn về:** giao thất bại không tự cộng lại tồn. `InventoryItem.restock` đã có nhưng luồng này chưa dùng. Hiện nhân viên kho phải dùng chức năng điều chỉnh tồn.
-- **Người điều chỉnh tồn:** bảng `inventory_adjustment_requests` chưa lưu mã nhân viên và lý do.
-- **Danh sách:** trang đơn và trang vận chuyển tải tối đa 100 dòng gần nhất, tìm kiếm chỉ trong số đó, chưa phân trang.
+- **Tìm kiếm:** dùng `strpos` trên cả bảng, đủ cho cửa hàng nhỏ. Dữ liệu lớn thì cần chỉ mục toàn văn.
 - **Một kho:** mã kho đang cố định là 1 khi tạo dòng tồn.

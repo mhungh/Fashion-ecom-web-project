@@ -35,7 +35,7 @@ public class AddressService {
             Address address = addressDAO.findById(c, addressId, customerId);
 
             if (address == null) {
-                throw new IllegalArgumentException("Address not found");
+                throw new IllegalArgumentException("Không tìm thấy địa chỉ");
             }
 
             return address;
@@ -69,7 +69,7 @@ public class AddressService {
             requireCustomerForUpdate(c, customerId);
 
             if (addressDAO.findById(c, address.getId(), customerId) == null) {
-                throw new IllegalArgumentException("Address not found");
+                throw new IllegalArgumentException("Không tìm thấy địa chỉ");
             }
 
             if (address.isDefault()) {
@@ -89,7 +89,7 @@ public class AddressService {
             requireCustomerForUpdate(c, customerId);
 
             if (!addressDAO.delete(c, addressId, customerId)) {
-                throw new IllegalArgumentException("Address not found");
+                throw new IllegalArgumentException("Không tìm thấy địa chỉ");
             }
 
             return null;
@@ -103,7 +103,7 @@ public class AddressService {
             Address address = addressDAO.findById(c, addressId, customerId);
 
             if (address == null) {
-                throw new IllegalArgumentException("Address not found");
+                throw new IllegalArgumentException("Không tìm thấy địa chỉ");
             }
 
             addressDAO.clearDefault(c, customerId);
@@ -121,24 +121,24 @@ public class AddressService {
         Customer customer = customerDAO.findById(c, customerId);
 
         if (customer == null || !customer.isActive()) {
-            throw new IllegalArgumentException("Customer not found or inactive");
+            throw new IllegalArgumentException("Không tìm thấy khách hàng hoặc tài khoản đã khóa");
         }
     }
 
     private void requireCustomerForUpdate(Connection c, long customerId) throws SQLException {
         if (!customerDAO.lockActiveCustomer(c, customerId)) {
-            throw new IllegalArgumentException("Customer not found or inactive");
+            throw new IllegalArgumentException("Không tìm thấy khách hàng hoặc tài khoản đã khóa");
         }
     }
 
     private void validateAddress(Address address) {
         if (address == null) {
-            throw new IllegalArgumentException("Address is required");
+            throw new IllegalArgumentException("Cần nhập địa chỉ");
         }
 
-        address.setStreet(AccountValidation.required(address.getStreet(),255,"street"));
-        address.setWard(AccountValidation.required(address.getWard(),100,"ward"));
-        address.setCity(AccountValidation.required(address.getCity(),100,"city"));
-        address.setDistrict(AccountValidation.optional(address.getDistrict(),100,"district"));
+        address.setStreet(AccountValidation.required(address.getStreet(),255,"Số nhà, đường"));
+        address.setWard(AccountValidation.required(address.getWard(),100,"Phường, xã"));
+        address.setCity(AccountValidation.required(address.getCity(),100,"Tỉnh, thành phố"));
+        address.setDistrict(AccountValidation.optional(address.getDistrict(),100,"Quận, huyện"));
     }
 }

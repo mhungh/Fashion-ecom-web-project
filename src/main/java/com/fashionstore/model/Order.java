@@ -86,12 +86,12 @@ public class Order {
     public void setItems(List<OrderItem> items) {
         List<OrderItem> snapshot = List.copyOf(items);
         if (snapshot.stream().anyMatch(item -> item.orderId() != id))
-            throw new IllegalArgumentException("Order items must belong to this order");
+            throw new IllegalArgumentException("Dòng hàng phải thuộc đơn này");
         this.items = snapshot;
     }
 
     public BigDecimal calculate() {
-        if (items.isEmpty()) throw new IllegalStateException("Cannot calculate an order without items");
+        if (items.isEmpty()) throw new IllegalStateException("Đơn chưa có sản phẩm nên không tính được tiền");
         return items.stream().map(OrderItem::lineTotal).reduce(BigDecimal.ZERO, BigDecimal::add);
     }
 
@@ -101,9 +101,9 @@ public class Order {
     public void markDelivered() { requireStatus(OrderStatus.SHIPPED); status = OrderStatus.DELIVERED; }
 
     public void cancel(String reason) {
-        if (reason == null || reason.isBlank()) throw new IllegalArgumentException("cancellation reason is required");
+        if (reason == null || reason.isBlank()) throw new IllegalArgumentException("Cần nhập lý do hủy");
         if (status != OrderStatus.PENDING && status != OrderStatus.CONFIRMED && status != OrderStatus.PROCESSING)
-            throw new IllegalStateException("Order cannot be cancelled from " + status);
+            throw new IllegalStateException("Không hủy được đơn đang ở trạng thái " + status);
         status = OrderStatus.CANCELLED;
     }
 
@@ -113,18 +113,18 @@ public class Order {
         Objects.requireNonNull(shippingFee, "shippingFee");
         if (subtotal.signum() < 0 || discount.signum() < 0 || discount.compareTo(subtotal) > 0
                 || shippingFee.signum() < 0)
-            throw new IllegalArgumentException("Invalid order amounts");
+            throw new IllegalArgumentException("Số tiền của đơn không hợp lệ");
         return subtotal.subtract(discount).add(shippingFee);
     }
 
     private void requireStatus(OrderStatus expected) {
-        if (status != expected) throw new IllegalStateException("Order transition is not allowed from " + status);
+        if (status != expected) throw new IllegalStateException("Không chuyển được trạng thái đơn từ " + status);
     }
 
     private record Amounts(BigDecimal subtotal, BigDecimal discount, BigDecimal shippingFee, BigDecimal total) {
         private Amounts {
             if (total == null || total.compareTo(calculatePayableAmount(subtotal, discount, shippingFee)) != 0)
-                throw new IllegalArgumentException("Order total does not match its amount breakdown");
+                throw new IllegalArgumentException("Tổng tiền không khớp các khoản của đơn");
         }
     }
 
