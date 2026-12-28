@@ -17,6 +17,10 @@ RUN printf '%s\n' \
 COPY deploy/render/postgresql.jar /usr/local/tomcat/lib/postgresql.jar
 COPY deploy/render/fashion-ecommerce.war /usr/local/tomcat/webapps/fashion-ecommerce.war
 
+# Trang gốc "/" chuyển sang ứng dụng, để gõ tên miền là vào được.
+RUN mkdir -p "$CATALINA_HOME/webapps/ROOT" \
+    && echo '<% response.sendRedirect("/fashion-ecommerce/"); %>' > "$CATALINA_HOME/webapps/ROOT/index.jsp"
+
 EXPOSE 8080
 
 CMD ["catalina.sh", "run"]
