@@ -4,6 +4,12 @@ import java.util.List;
 
 /** Một trang của danh sách dài, kèm tổng số dòng để giao diện biết còn trang nào. */
 public record PageResult<T>(List<T> rows, long total, int page, int size) {
+    public List<T> getRows() { return rows; }
+    public long getTotal() { return total; }
+    public int getPage() { return page; }
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    public int getPages() { return pages(); }
+
     /** Số trang, ít nhất là 1 kể cả khi không có dòng nào. */
     public static int pages(long total, int size) { return (int) Math.max(1, (total + size - 1) / size); }
 

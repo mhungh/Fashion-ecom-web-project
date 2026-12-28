@@ -1,6 +1,6 @@
 # Fashion E-commerce
 
-[Phân chia module, try-with-resources, email và VNPay Sandbox](docs/phan-chia-module.md) · Chạy V009, V010, V011, V012 sau V008 trước khi khởi động WAR.
+[Phân chia module, try-with-resources, email và VNPay Sandbox](docs/phan-chia-module.md) · Chạy V009, V010, V011, V012, V013 sau V008 trước khi khởi động WAR.
 
 [Mô hình MVC](docs/mvc-kho-don-van-chuyen.md) · [Review phần dùng chung](docs/review-code-chung.md)
 

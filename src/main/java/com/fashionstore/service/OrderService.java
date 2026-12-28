@@ -305,7 +305,14 @@ public final class OrderService {
     public record CreateRequest(long sessionCustomerId, Long addressId, List<RequestedLine> lines) {}
     // Dòng hàng chuẩn chứa cả mô tả, giá và số lượng đã xác minh.
     public record CanonicalLine(long variantId, String sku, String productName, String color,
-                                String size, BigDecimal unitPrice, int quantity) {}
+                                String size, BigDecimal unitPrice, int quantity) {
+        public String getSku() { return sku; }
+        public String getProductName() { return productName; }
+        public String getColor() { return color; }
+        public String getSize() { return size; }
+        public BigDecimal getUnitPrice() { return unitPrice; }
+        public int getQuantity() { return quantity; }
+    }
     // Gom thông tin người nhận, chi phí và dòng hàng để tạo đơn.
     public record ValidatedOrder(long customerId, String recipientName, String recipientPhone,
                                  String shippingAddress, BigDecimal discount, BigDecimal shippingFee,

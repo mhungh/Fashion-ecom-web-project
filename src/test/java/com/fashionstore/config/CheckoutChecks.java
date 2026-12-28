@@ -428,8 +428,45 @@ final class CheckoutChecks {
         assertEquals(PaymentStatus.PENDING,orders.get(id).payment().status());
         assertEquals("00",ipn.notifyPayment(params));
         assertEquals("02",ipn.notifyPayment(params));
+        assertEquals(success?1:0,count(tx,"SELECT count(*) FROM email_outbox WHERE order_id=? AND event_type='PAID'",id));
         assertEquals(success?PaymentStatus.PAID:PaymentStatus.CANCELLED,orders.get(id).payment().status());
         assertEquals(success?1:0,count(tx,"SELECT reserved FROM inventory_items WHERE variant_id=?",sku.variant()));
+    }
+
+    /** Nhân viên hủy đơn, sau đó VNPay mới báo khách đã trả: tiền không được phép mất dấu. */
+    static void paidAfterCancel(TransactionManager tx,long admin) throws Exception {
+        var buyer = buyer(tx);
+        var sku = sku(tx,2);
+        new CartService(tx,new CatalogService(tx)).addItem(buyer.id(),sku.variant(),1);
+        var service = new CheckoutService(tx);
+        var draft = new CheckoutRequest(buyer.address(),"Test Buyer","0901234567","",UUID.randomUUID(),null,PaymentMethod.VNPAY);
+        var req = new CheckoutRequest(draft.addressId(),draft.recipientName(),draft.recipientPhone(),"",
+                draft.requestKey(),service.preview(buyer.id(),draft).hash(),PaymentMethod.VNPAY);
+        long id = service.place(buyer.id(),req,(email,order) -> {});
+        var orders = new OrderService(new OrderDAO(),new OrderItemDAO(),new OrderStatusHistoryDAO(),
+                new ShipmentDAO(),new InventoryService(new InventoryItemDAO(),tx),tx);
+        var payment = service.receipt(buyer.id(),id).payment();
+        orders.transition(id,OrderStatus.CANCELLED,admin,"Cancel before IPN");
+
+        var gateway = new com.fashionstore.integration.VnPay(Map.of("VNP_TMN_CODE","TEST0001",
+                "VNP_HASH_SECRET","fixture","VNP_RETURN_URL","https://example.invalid/payment/vnpay/return"));
+        var params = new TreeMap<String,String>(Map.of("vnp_TmnCode","TEST0001",
+                "vnp_TxnRef",payment.transactionReference(),"vnp_TransactionNo","7654321",
+                "vnp_ResponseCode","00","vnp_TransactionStatus","00","vnp_Amount","10000000"));
+        sign(params);
+        var ipn = new VnPayService(tx,gateway);
+        assertEquals("00",ipn.notifyPayment(params));
+        assertEquals("02",ipn.notifyPayment(params));
+        assertEquals(PaymentStatus.PAID,orders.get(id).payment().status());
+        assertEquals(OrderStatus.CANCELLED,orders.get(id).order().status());
+        assertEquals(0,count(tx,"SELECT reserved FROM inventory_items WHERE variant_id=?",sku.variant()));
+        // Vào danh sách chờ hoàn, hoàn một lần rồi ra khỏi danh sách; không hoàn lần hai.
+        var money = new PaymentService(tx);
+        assertTrue(money.refundDue().stream().anyMatch(x -> x.orderId()==id));
+        money.recordRefund(id);
+        assertTrue(money.refundDue().stream().noneMatch(x -> x.orderId()==id));
+        assertEquals(PaymentStatus.REFUNDED,orders.get(id).payment().status());
+        assertThrows(ConflictException.class,()->money.recordRefund(id));
     }
 
     private static void sign(TreeMap<String,String> p) throws Exception {

@@ -1,5 +1,8 @@
 package com.fashionstore.dao;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
 import java.sql.*;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
@@ -20,16 +23,31 @@ public final class InventoryAdjustmentDAO {
     }
 
     /** Kiểm tra lần gửi lại có đúng nội dung của lần đầu hay không. */
-    public boolean matches(Connection c, UUID requestId, long variantId, int delta) throws SQLException {
+    public boolean matches(Connection c, UUID requestId, long variantId, int delta, Long staffId, String reason) throws SQLException {
         try (PreparedStatement ps = c.prepareStatement(
-                "SELECT 1 FROM inventory_adjustment_requests WHERE request_id=? AND variant_id=? AND delta=?")) {
+                "SELECT 1 FROM inventory_adjustment_requests WHERE request_id=? AND variant_id=? AND delta=? " +
+                        "AND staff_id IS NOT DISTINCT FROM ? AND reason IS NOT DISTINCT FROM ?")) {
             ps.setObject(1, requestId); ps.setLong(2, variantId); ps.setInt(3, delta);
+            ps.setObject(4, staffId, Types.BIGINT); ps.setString(5, reason);
             try (ResultSet rs = ps.executeQuery()) { return rs.next(); }
         }
     }
 
     /** Một lần điều chỉnh đã ghi nhận. staff và reason là null với dữ liệu cũ trước V012. */
-    public record Entry(OffsetDateTime createdAt, String sku, int delta, String staff, String reason) {}
+    public record Entry(OffsetDateTime createdAt, String sku, int delta, String staff, String reason) {
+        private static final DateTimeFormatter DISPLAY_TIME = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm")
+                .withZone(ZoneId.of("Asia/Ho_Chi_Minh"));
+
+        @JsonIgnore
+        public String getCreatedAtDisplay() {
+            return createdAt == null ? "" : DISPLAY_TIME.format(createdAt);
+        }
+
+        public String getSku() { return sku; }
+        public int getDelta() { return delta; }
+        public String getStaff() { return staff; }
+        public String getReason() { return reason; }
+    }
 
     /** Các lần điều chỉnh gần nhất, mới trước. */
     public List<Entry> recent(Connection c, int limit) throws SQLException {

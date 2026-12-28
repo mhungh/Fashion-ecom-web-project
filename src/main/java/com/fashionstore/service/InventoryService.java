@@ -47,8 +47,9 @@ public final class InventoryService {
             InventoryItem item = dao.findByVariant(c, variantId);
             if (item == null) throw new ConflictException("Không tìm thấy mặt hàng trong kho");
             // Mã đã có nghĩa là lần trước đã commit.
-            if (!adjustments.insert(c, requestId, variantId, delta, staffId, CommonValidation.reason(reason, null))) {
-                if (!adjustments.matches(c, requestId, variantId, delta))
+            String normalizedReason = CommonValidation.reason(reason, null);
+            if (!adjustments.insert(c, requestId, variantId, delta, staffId, normalizedReason)) {
+                if (!adjustments.matches(c, requestId, variantId, delta, staffId, normalizedReason))
                     throw new ConflictException("Mã yêu cầu đã dùng cho một lần điều chỉnh khác");
                 return dao.findByVariant(c, variantId);
             }

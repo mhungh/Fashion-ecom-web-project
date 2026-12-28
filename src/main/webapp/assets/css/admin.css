@@ -81,3 +81,29 @@
   .order-detail-grid>.order-stack:first-child>.order-panel:first-child{order:1}
   .order-detail-grid .next-panel{order:2}
 }
+
+.report-block { margin-top: 32px; }
+
+/* Biểu đồ trang Tổng quan: vẽ bằng CSS, mỗi biểu đồ một màu. */
+.kpi-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; margin-bottom: 16px; }
+.chart-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(360px, 1fr)); gap: 16px; align-items: start; }
+.chart-card { background: #fff; border: 1px solid #ddd9d0; border-radius: 8px; padding: 18px 20px; }
+.chart-card h3 { margin: 0 0 12px; font-size: 1rem; }
+.kpi-row span { display: block; color: #62645f; }
+.kpi-row strong { font-size: 1.9rem; }
+.chart-peak { margin: 0 0 24px; color: #62645f; font-size: .85rem; }
+.column-chart { display: flex; gap: 2px; height: 200px; margin-bottom: 28px; border-bottom: 1px solid #b9b6ad; }
+.column { position: relative; flex: 1; display: flex; flex-direction: column; justify-content: flex-end; }
+.column i { display: block; background: #3f6b4a; border-radius: 4px 4px 0 0; }
+.column:hover, .column:focus { background: #eceae3; }
+.column small { position: absolute; top: calc(100% + 6px); left: 50%; transform: translateX(-50%); color: #62645f; white-space: nowrap; }
+.column:hover::after, .column:focus::after { content: attr(data-tip); position: absolute; z-index: 2; bottom: calc(100% + 4px); left: 50%;
+    transform: translateX(-50%); padding: 4px 8px; border-radius: 4px; background: #22231f; color: #fff; font-size: .8rem; white-space: nowrap; }
+.column:nth-child(-n+4)::after { left: 0; transform: none; }
+.column:nth-last-child(-n+4)::after { left: auto; right: 0; transform: none; }
+.bar-row { display: grid; grid-template-columns: minmax(110px, 40%) 1fr 72px; gap: 10px; align-items: center; padding: 7px 0; }
+.bar-track i { display: block; height: 14px; background: #3f6b4a; border-radius: 0 4px 4px 0; }
+.bar-track { border-left: 1px solid #b9b6ad; }
+.bar-row b { text-align: right; }
+.bar-row small { font-weight: 400; color: #62645f; }
+@media (max-width: 600px) { .chart-grid { grid-template-columns: 1fr; } }

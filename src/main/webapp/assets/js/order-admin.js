@@ -21,6 +21,7 @@ function orderTargets(detail) {
   const {order, shipment, payment} = detail;
   const targets = order.status === 'PENDING' ? ['CONFIRMED']
     : order.status === 'CONFIRMED' ? ['PROCESSING'] : [];
+  if (payment?.method === 'VNPAY' && payment.status !== 'PAID') targets.length = 0;
   if (['PENDING','CONFIRMED','PROCESSING'].includes(order.status)
       && (!shipment || ['PENDING','CANCELLED'].includes(shipment.status))
       && (!payment || ['PENDING','CANCELLED'].includes(payment.status))) targets.push('CANCELLED');
@@ -365,10 +366,6 @@ function initAdmin(root) {
     const id = currentId;
     await loadList(); if (id != null) await openRecord(id); notice('');
   }));
-  el('id-lookup').addEventListener('submit', event => {
-    event.preventDefault(); const id = new FormData(event.currentTarget).get('id');
-    run(async () => { await openRecord(id); notice(''); });
-  });
   run(async () => {
     await loadList();
     const id = new URLSearchParams(window.location.search).get('id');

@@ -35,6 +35,19 @@ public final class PaymentService {
             throw new ConflictException("Khoản thanh toán không còn ở trạng thái chờ thu");
         return payments.findByOrder(c,orderId,false);
     });}
+    public java.util.List<com.fashionstore.dto.RefundDue> refundDue(){
+        return tx.inTransaction(payments::refundDue);
+    }
+    /** Nhân viên đã hoàn tiền ngoài hệ thống, ghi lại để đơn ra khỏi danh sách chờ hoàn. */
+    public void recordRefund(long orderId){tx.inTransaction(c->{
+        Order order=orders.findByIdForUpdate(c,orderId);
+        if(order==null)throw new NotFoundException("Không tìm thấy đơn hàng");
+        Payment payment=payments.findByOrder(c,orderId,true);
+        if(order.status()!=OrderStatus.CANCELLED||payment==null
+                ||!payments.transition(c,payment.id(),PaymentStatus.PAID,PaymentStatus.REFUNDED))
+            throw new ConflictException("Chỉ ghi nhận hoàn tiền cho đơn đã hủy và đã thu tiền");
+        return null;
+    });}
     // Caller must already hold the order lock; same transaction as cancellation/stock release.
     public void cancelPending(Connection c,long orderId)throws SQLException{
         Payment payment=payments.findByOrder(c,orderId,true);
@@ -44,9 +57,10 @@ public final class PaymentService {
     }
 
     /** Đơn đã giao nhưng chưa ghi nhận tiền COD. */
-    public com.fashionstore.dto.PageResult<Order> waitingCod(int page,int size){
+    public com.fashionstore.dto.PageResult<Order> waitingCod(String keyword,int page,int size){
         CatalogValidation.offset(page,size);
-        var filter=new com.fashionstore.dto.OrderFilter(null,null,com.fashionstore.dto.OrderFilter.Todo.COD_UNPAID);
+        CatalogValidation.optional(keyword,100,"Từ khóa");
+        var filter=new com.fashionstore.dto.OrderFilter(null,keyword,com.fashionstore.dto.OrderFilter.Todo.COD_UNPAID);
         return tx.inTransaction(c->orders.search(c,filter,page,size));
     }
 }

@@ -1,14 +1,14 @@
 <%@ page pageEncoding="UTF-8" %>
 <h2><c:out value="${empty editing ? 'Tạo mã giảm giá' : 'Sửa mã giảm giá'}"/></h2>
 <form method="post" action="<c:url value='/api/admin/coupons'/>"><input type="hidden" name="csrfToken" value="<c:out value='${csrfToken}'/>"><input type="hidden" name="view" value="1">
-<c:if test="${not empty editing}"><input type="hidden" name="id" value="<c:out value='${editing.id()}'/>"></c:if>
-<div class="commerce-form-grid"><label>Mã<input name="code" maxlength="50" required value="<c:out value='${not empty error and not empty param.code ? param.code : empty editing ? "" : editing.code()}'/>"></label>
-<label>Loại<select name="type"><option value="PERCENTAGE" <c:if test="${not empty editing and editing.type() eq 'PERCENTAGE'}">selected</c:if>>Phần trăm</option><option value="FIXED_AMOUNT" <c:if test="${not empty editing and editing.type() eq 'FIXED_AMOUNT'}">selected</c:if>>Số tiền cố định</option></select></label>
-<label>Giá trị (% hoặc ₫)<input name="value" type="number" min="0.01" step="0.01" required value="<c:out value='${not empty error and not empty param.value ? param.value : empty editing ? "" : editing.value()}'/>"></label>
-<label>Đơn tối thiểu<input name="minOrderAmount" type="number" min="0" step="0.01" required value="<c:out value='${not empty error and not empty param.minOrderAmount ? param.minOrderAmount : empty editing ? 0 : editing.minOrderAmount()}'/>"></label>
-<label>Giảm tối đa (tùy chọn)<input name="maxDiscount" type="number" min="0.01" step="0.01" value="<c:out value='${not empty error and not empty param.maxDiscount ? param.maxDiscount : empty editing ? "" : editing.maxDiscount()}'/>"></label>
-<label>Giới hạn lượt (tùy chọn)<input name="usageLimit" type="number" min="1" value="<c:out value='${not empty error and not empty param.usageLimit ? param.usageLimit : empty editing ? "" : editing.usageLimit()}'/>"></label>
-<label>Bắt đầu<input name="startsAt" type="datetime-local" step="1" required value="<c:out value='${not empty error and not empty param.startsAt ? param.startsAt : empty editing ? "" : editing.startsAt().atZoneSameInstant(vnZone).format(inputFormat)}'/>"></label>
-<label>Kết thúc<input name="endsAt" type="datetime-local" step="1" required value="<c:out value='${not empty error and not empty param.endsAt ? param.endsAt : empty editing ? "" : editing.endsAt().atZoneSameInstant(vnZone).format(inputFormat)}'/>"></label></div>
-<label class="check-label"><input type="checkbox" name="active" value="true" <c:if test="${empty editing or editing.active()}">checked</c:if>> Cho phép sử dụng</label>
+<c:if test="${not empty editing}"><input type="hidden" name="id" value="<c:out value='${editing.id}'/>"></c:if>
+<div class="commerce-form-grid"><label>Mã<input name="code" maxlength="50" required value="<c:out value='${not empty error and not empty param.code ? param.code : empty editing ? "" : editing.code}'/>"></label>
+<label>Loại<select name="type"><option value="PERCENTAGE" <c:if test="${not empty editing and editing.type eq 'PERCENTAGE'}">selected</c:if>>Phần trăm</option><option value="FIXED_AMOUNT" <c:if test="${not empty editing and editing.type eq 'FIXED_AMOUNT'}">selected</c:if>>Số tiền cố định</option></select></label>
+<label>Giá trị (% hoặc ₫)<input name="value" type="number" min="0.01" step="0.01" required value="<c:out value='${not empty error and not empty param.value ? param.value : empty editing ? "" : editing.value}'/>"></label>
+<label>Đơn tối thiểu<input name="minOrderAmount" type="number" min="0" step="0.01" required value="<c:out value='${not empty error and not empty param.minOrderAmount ? param.minOrderAmount : empty editing ? 0 : editing.minOrderAmount}'/>"></label>
+<label>Giảm tối đa (tùy chọn)<input name="maxDiscount" type="number" min="0.01" step="0.01" value="<c:out value='${not empty error and not empty param.maxDiscount ? param.maxDiscount : empty editing ? "" : editing.maxDiscount}'/>"></label>
+<label>Giới hạn lượt (tùy chọn)<input name="usageLimit" type="number" min="1" value="<c:out value='${not empty error and not empty param.usageLimit ? param.usageLimit : empty editing ? "" : editing.usageLimit}'/>"></label>
+<label>Bắt đầu<input name="startsAt" type="datetime-local" step="1" required value="<c:out value='${not empty error and not empty param.startsAt ? param.startsAt : empty editing ? "" : editing.startsAtInput}'/>"></label>
+<label>Kết thúc<input name="endsAt" type="datetime-local" step="1" required value="<c:out value='${not empty error and not empty param.endsAt ? param.endsAt : empty editing ? "" : editing.endsAtInput}'/>"></label></div>
+<label class="check-label"><input type="checkbox" name="active" value="true" <c:if test="${empty editing or editing.active}">checked</c:if>> Cho phép sử dụng</label>
 <button type="submit">Lưu mã giảm giá</button><c:if test="${not empty editing}"><a class="inline-link" href="<c:url value='/api/admin/coupons'/>">Tạo mới thay vì sửa</a></c:if></form>

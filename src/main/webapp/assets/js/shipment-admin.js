@@ -3,9 +3,6 @@
 (() => {
   const main = document.getElementById('admin-main'), $ = id => document.getElementById(id);
   const notice = (text, type) => { const m = $('shipment-message'); m.hidden = !text; m.textContent = text; m.className = 'message ' + (type || ''); };
-  document.querySelectorAll('[data-shipment-state]').forEach(b => {
-    b.dataset.state = b.dataset.shipmentState; b.textContent = SHIPMENT_LABELS[b.dataset.state] || b.dataset.state;
-  });
   const filter = $('shipment-filter');
   filter.elements.status.addEventListener('change', () => filter.submit());
   // Kết quả của lần thao tác trước, hiện sau khi trang tải lại dữ liệu mới từ máy chủ.

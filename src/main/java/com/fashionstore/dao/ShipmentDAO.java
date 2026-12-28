@@ -13,7 +13,10 @@ import java.util.List;
 public final class ShipmentDAO {
     // Danh sách cột dùng chung khi đọc theo ID, theo đơn hoặc lấy danh sách.
     private static final String COLUMNS =
-            "id,order_id,carrier,tracking_number,status,shipped_at,delivered_at,updated_at";
+            "s.id,s.order_id,s.carrier,s.tracking_number,s.status,s.shipped_at,s.delivered_at,s.updated_at,"
+            + "o.order_number,o.recipient_name";
+    private static final String TABLES = "shipments s JOIN orders o ON o.id=s.order_id";
+    private static final String SELECT = "SELECT " + COLUMNS + " FROM " + TABLES;
 
     // Trả ID của vận đơn vừa tạo cho dịch vụ.
     public long insert(Connection c, long orderId, String carrier, String tracking) throws SQLException {
@@ -31,7 +34,7 @@ public final class ShipmentDAO {
     // Tìm theo khóa chính của vận đơn.
     public Shipment findById(Connection c, long id) throws SQLException {
         // Dùng tham số thay cho ghép ID vào chuỗi SQL.
-        try (PreparedStatement ps = c.prepareStatement("SELECT " + COLUMNS + " FROM shipments WHERE id=?")) {
+        try (PreparedStatement ps = c.prepareStatement(SELECT + " WHERE s.id=?")) {
             // Gắn mã vận đơn nội bộ.
             ps.setLong(1, id);
             // Nếu có dòng đầu tiên thì đổi thành đối tượng Java, nếu không thì trả null.
@@ -42,7 +45,7 @@ public final class ShipmentDAO {
     // Tìm vận đơn tương ứng khi biết mã đơn hàng.
     public Shipment findByOrder(Connection c, long orderId) throws SQLException {
         // Lọc theo order_id vì hai loại ID có thể khác nhau.
-        try (PreparedStatement ps = c.prepareStatement("SELECT " + COLUMNS + " FROM shipments WHERE order_id=?")) {
+        try (PreparedStatement ps = c.prepareStatement(SELECT + " WHERE s.order_id=?")) {
             // Gắn ID đơn cha.
             ps.setLong(1, orderId);
             // Nếu có dòng đầu tiên thì đổi thành đối tượng Java, nếu không thì trả null.
@@ -55,7 +58,7 @@ public final class ShipmentDAO {
         // Chuẩn bị câu SQL. Khi ra khỏi khối, Java tự đóng PreparedStatement.
         try (PreparedStatement ps = c.prepareStatement(
                 // Sắp xếp mới trước, dùng ID khi trùng thời gian.
-                "SELECT " + COLUMNS + " FROM shipments ORDER BY updated_at DESC,id DESC LIMIT ?")) {
+                SELECT + " ORDER BY s.updated_at DESC,s.id DESC LIMIT ?")) {
             // Giới hạn số dòng trả về.
             ps.setInt(1, limit);
             // Chạy truy vấn và tự đóng tập kết quả sau khi đọc.
@@ -98,22 +101,22 @@ public final class ShipmentDAO {
                 // Thời điểm giao chỉ có sau khi giao thành công.
                 rs.getObject("delivered_at", OffsetDateTime.class),
                 // Thời điểm sửa gần nhất dùng cho sắp xếp danh sách.
-                rs.getObject("updated_at", OffsetDateTime.class));
+                rs.getObject("updated_at", OffsetDateTime.class), rs.getString("order_number"), rs.getString("recipient_name"));
     }
 
     // Tìm vận đơn theo trạng thái và từ khóa, trả một trang kèm tổng số.
     public com.fashionstore.dto.PageResult<Shipment> search(Connection c, ShipmentStatus status, String keyword,
                                                             int page, int size) throws SQLException {
         SearchSql sql = new SearchSql();
-        if (status != null) sql.and("status=?", status.name());
+        if (status != null) sql.and("s.status=?", status.name());
         String word = keyword == null ? "" : keyword.strip();
         Long id = SearchSql.asId(word);
-        if (id != null) sql.and("id=? OR order_id=? OR strpos(tracking_number,?)>0", id, id, word);
-        else if (!word.isEmpty()) sql.and("strpos(lower(concat_ws(' ',tracking_number,carrier)),lower(?))>0", word);
-        long total = sql.count(c, "shipments");
+        if (id != null) sql.and("s.id=? OR s.order_id=? OR strpos(tracking_number,?)>0", id, id, word);
+        else if (!word.isEmpty()) sql.and("strpos(lower(concat_ws(' ',tracking_number,carrier,o.order_number,o.recipient_name)),lower(?))>0", word);
+        long total = sql.count(c, TABLES);
         int current = com.fashionstore.dto.PageResult.clamp(page, total, size);
-        try (PreparedStatement ps = c.prepareStatement("SELECT " + COLUMNS + " FROM shipments" + sql.where()
-                + " ORDER BY updated_at DESC, id DESC LIMIT ? OFFSET ?")) {
+        try (PreparedStatement ps = c.prepareStatement(SELECT + sql.where()
+                + " ORDER BY s.updated_at DESC, s.id DESC LIMIT ? OFFSET ?")) {
             sql.bind(ps, size, (long) (current - 1) * size);
             try (ResultSet rs = ps.executeQuery()) {
                 List<Shipment> result = new ArrayList<>();

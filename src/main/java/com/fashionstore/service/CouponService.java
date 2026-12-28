@@ -13,7 +13,19 @@ public final class CouponService {
     private final CouponDAO dao=new CouponDAO();
     private final TransactionManager tx;
     public CouponService(TransactionManager tx){this.tx=tx;}
-    public record Entry(Coupon coupon,long used){}
+    public record Entry(Coupon coupon,long used){
+        public Coupon getCoupon() { return coupon; }
+        public long getUsed() { return used; }
+
+        public String getStatusLabel() {
+            OffsetDateTime now = OffsetDateTime.now();
+            if (!coupon.active()) return "Đang tắt";
+            if (now.isBefore(coupon.startsAt())) return "Chưa bắt đầu";
+            if (!now.isBefore(coupon.endsAt())) return "Hết hạn";
+            if (coupon.usageLimit() != null && used >= coupon.usageLimit()) return "Hết lượt";
+            return "Đang bật";
+        }
+    }
     public List<Entry> list(){return tx.inTransaction(c->{
         List<Entry> result=new ArrayList<>();for(Coupon coupon:dao.list(c))result.add(new Entry(coupon,dao.usage(c,coupon.id())));return result;
     });}

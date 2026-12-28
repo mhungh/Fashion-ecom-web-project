@@ -2,6 +2,9 @@
 package com.fashionstore.model;
 
 // Sử dụng các lớp nội bộ của cửa hàng, kiểu thời gian có độ lệch múi giờ.
+import com.fasterxml.jackson.annotation.JsonIgnore;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
 import com.fashionstore.enums.ShipmentStatus;
 import java.time.OffsetDateTime;
 
@@ -9,6 +12,8 @@ import java.time.OffsetDateTime;
 public final class Shipment {
     private final long id;
     private final long orderId;
+    private final String orderNumber;
+    private final String recipientName;
     private final String carrier;
     private final String trackingNumber;
     private ShipmentStatus status;
@@ -20,6 +25,14 @@ public final class Shipment {
     public Shipment(long id, long orderId, String carrier, String trackingNumber,
                        ShipmentStatus status, OffsetDateTime shippedAt,
                        OffsetDateTime deliveredAt, OffsetDateTime updatedAt) {
+        this(id, orderId, carrier, trackingNumber, status, shippedAt, deliveredAt, updatedAt, null, null);
+    }
+
+    public Shipment(long id, long orderId, String carrier, String trackingNumber,
+                    ShipmentStatus status, OffsetDateTime shippedAt, OffsetDateTime deliveredAt,
+                    OffsetDateTime updatedAt, String orderNumber, String recipientName) {
+        this.orderNumber = orderNumber;
+        this.recipientName = recipientName;
         this.id = id;
         this.orderId = orderId;
         this.carrier = carrier;
@@ -35,6 +48,9 @@ public final class Shipment {
 
     public long getOrderId() { return orderId; }  // Đọc ID đơn hàng liên quan.
     public long orderId() { return getOrderId(); }  // Cách gọi ngắn của getOrderId().
+
+    public String getOrderNumber() { return orderNumber; }
+    public String getRecipientName() { return recipientName; }
 
     public String getCarrier() { return carrier; }  // Đọc đơn vị vận chuyển.
     public String carrier() { return getCarrier(); }  // Cách gọi ngắn của getCarrier().
@@ -69,4 +85,12 @@ public final class Shipment {
                     && (to == ShipmentStatus.DELIVERED || to == ShipmentStatus.FAILED))
                 || (from == ShipmentStatus.FAILED && to == ShipmentStatus.IN_TRANSIT);
     }
+    private static final DateTimeFormatter DISPLAY_TIME = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm")
+            .withZone(ZoneId.of("Asia/Ho_Chi_Minh"));
+
+    @JsonIgnore
+    public String getUpdatedAtDisplay() {
+        return updatedAt == null ? "" : DISPLAY_TIME.format(updatedAt);
+    }
+
 }

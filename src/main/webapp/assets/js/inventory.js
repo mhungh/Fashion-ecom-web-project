@@ -28,7 +28,9 @@ root.querySelectorAll('form.stock-form').forEach(form=>form.addEventListener('su
     // Đọc ba giá trị máy chủ trả về và thay chữ ở ô có data-field tương ứng.
     ['onHand','reserved','available'].forEach(key=>row.querySelector('[data-field="'+key+'"]').textContent=body[key]);
     // Xóa chênh lệch đã nhập và báo cập nhật thành công.
-    delete form.dataset.sentDelta;logAdjustment(row.querySelector('strong').textContent,delta,form.elements.reason.value.trim());form.reset();mark(row);say('Đã cập nhật '+row.querySelector('strong').textContent+': còn '+body.onHand+' trong kho.','success');
+    delete form.dataset.sentDelta;logAdjustment(row.querySelector('strong').textContent,delta,form.elements.reason.value.trim());form.reset();mark(row);
+    if (low.checked && !row.dataset.low) location.reload();
+    say('Đã cập nhật '+row.querySelector('strong').textContent+': còn '+body.onHand+' trong kho.','success');
   // Báo lỗi và nhắc kiểm tra vì mất phản hồi không chứng minh giao dịch đã thất bại.
   }catch(e){say(e.message.replace(/\.?$/,'.')+' Hãy kiểm tra tồn trước khi thử lại.','error');}
   // Luôn mở lại nút dù thao tác thành công hay có lỗi.
@@ -43,14 +45,9 @@ function mark(row){
   tag.textContent=left===0?'Hết hàng':low?'Sắp hết':'';
 }
 const table=document.getElementById('stock-rows');
-if(table){
-  const rows=[...table.rows],search=document.getElementById('stock-search'),low=document.getElementById('stock-low');
-  rows.forEach(mark);low.checked=new URLSearchParams(location.search).get('low')==='1';
-  const apply=()=>{const word=search.value.trim().toLocaleLowerCase('vi');let shown=0;
-    rows.forEach(r=>{r.hidden=!((!low.checked||r.dataset.low)&&r.cells[0].textContent.toLocaleLowerCase('vi').includes(word));if(!r.hidden)shown++;});
-    document.getElementById('stock-count').textContent=shown+' / '+rows.length+' mặt hàng';document.getElementById('stock-empty').hidden=shown>0;};
-  search.addEventListener('input',apply);low.addEventListener('change',apply);apply();
-}
+const low = document.getElementById('stock-low');
+Array.from(table.rows).forEach(mark);
+low.addEventListener('change', () => low.form.requestSubmit());
 // Thêm dòng vừa chỉnh lên đầu lịch sử để không phải tải lại trang.
 function logAdjustment(sku,delta,reason){
   const row=document.createElement('tr'),now=new Date().toLocaleString('en-GB',{timeZone:'Asia/Ho_Chi_Minh',day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'}).replace(',','');

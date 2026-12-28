@@ -188,7 +188,10 @@ public final class ShipmentService {
             return new ShipmentDetail(shipment, items.findByOrder(c, shipment.orderId()));
         });
     }
-    public record ShipmentDetail(Shipment shipment, List<OrderItem> items) {}
+    public record ShipmentDetail(Shipment shipment, List<OrderItem> items) {
+        public Shipment getShipment() { return shipment; }
+        public List<OrderItem> getItems() { return items; }
+    }
 
     // Một trang vận đơn cho màn hình quản trị.
     public com.fashionstore.dto.PageResult<Shipment> search(ShipmentStatus status, String keyword, int page, int size) {

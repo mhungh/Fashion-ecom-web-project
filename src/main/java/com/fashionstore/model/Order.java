@@ -2,6 +2,9 @@
 package com.fashionstore.model;
 
 // Sử dụng các lớp nội bộ của cửa hàng, BigDecimal để tính tiền, kiểu thời gian có độ lệch múi giờ.
+import com.fasterxml.jackson.annotation.JsonIgnore;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
 import com.fashionstore.enums.OrderStatus;
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
@@ -135,4 +138,12 @@ public class Order {
             Objects.requireNonNull(shippingAddress, "shippingAddress");
         }
     }
+    private static final DateTimeFormatter DISPLAY_TIME = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm")
+            .withZone(ZoneId.of("Asia/Ho_Chi_Minh"));
+
+    @JsonIgnore
+    public String getUpdatedAtDisplay() {
+        return updatedAt == null ? "" : DISPLAY_TIME.format(updatedAt);
+    }
+
 }

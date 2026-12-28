@@ -25,9 +25,11 @@ public final class AdminPaymentServlet extends HttpServlet {
     @Override protected void doPost(HttpServletRequest r,HttpServletResponse w)throws IOException,ServletException{
         var actor=AdminApiSupport.actor(r);
         try{
-            if(!"collect".equals(r.getParameter("action")))throw new IllegalArgumentException("Thao tác không hợp lệ");
+            String action=r.getParameter("action");
+            if(!"collect".equals(action)&&!"refund".equals(action))throw new IllegalArgumentException("Thao tác không hợp lệ");
             long id=ServletSupport.positiveLong(r,"orderId");
-            service.recordCodCollected(id,actor.staffId());
+            if("refund".equals(action))service.recordRefund(id);
+            else service.recordCodCollected(id,actor.staffId());
             ServletSupport.redirect(r,w,"/api/admin/payments?orderId="+id);
         }catch(BusinessException e){render(r,w,e.status(),e.getMessage());}
         catch(IllegalArgumentException e){render(r,w,400,e.getMessage());}
@@ -35,7 +37,7 @@ public final class AdminPaymentServlet extends HttpServlet {
     private void render(HttpServletRequest r,HttpServletResponse w,int status,String error)throws IOException,ServletException{
         w.setStatus(status);w.setHeader("Cache-Control","no-store");
         r.setAttribute("error",error);r.setAttribute("csrfToken",AuthServletSupport.getCsrfToken(r));
-        AdminApiSupport.dates(r);r.setAttribute("waiting",service.waitingCod(page(r),20));
+        AdminApiSupport.dates(r);r.setAttribute("refunds",service.refundDue());r.setAttribute("waiting",service.waitingCod(r.getParameter("q"),page(r),20));
         r.getRequestDispatcher("/WEB-INF/views/admin/commerce/payment.jsp").forward(r,w);
     }
     // Trang sai định dạng thì về trang đầu, vì hàm này cũng chạy khi đang hiển thị lỗi khác.

@@ -26,9 +26,12 @@ public final class AppContextListener implements ServletContextListener {
         // Tomcat nhận lại kết nối kể cả khi kiểm tra thất bại.
         try (Connection c = pool.getConnection()) {
             if (!c.isValid(5)) throw new SQLException("Connection validation failed");
-            // Báo lỗi ngay khi khởi động nếu quên chạy migration V009.
-            try (var statement = c.prepareStatement("SELECT 1 FROM email_outbox WHERE false");
-                 var ignored = statement.executeQuery()) { }
+            // Kiểm tra các bảng và cột cần dùng trước khi đăng ký dịch vụ.
+            checkSchema(c, "V009", "SELECT 1 FROM email_outbox WHERE false");
+            checkSchema(c, "V010", "SELECT vnp_transaction_no FROM payments WHERE false");
+            checkSchema(c, "V011", "SELECT request_id, variant_id, delta, created_at FROM inventory_adjustment_requests WHERE false");
+            checkSchema(c, "V012", "SELECT staff_id, reason FROM inventory_adjustment_requests WHERE false");
+            checkEmailEvents(c);
         } catch (SQLException e) {
             throw new IllegalStateException("Cannot connect to jdbc/fashionstore", e);
         }
@@ -42,6 +45,24 @@ public final class AppContextListener implements ServletContextListener {
         if (mail.isPresent()) {
             MailUtil sender = new MailUtil(mail.get());
             context.setAttribute(EMAIL_WORKER_KEY, new EmailWorker(new EmailNotificationService(tx, sender::sendMail)));
+        }
+    }
+
+    // V013 chỉ nới ràng buộc nên phải đọc định nghĩa ràng buộc, không thử bằng SELECT cột được.
+    private static void checkEmailEvents(Connection c) throws SQLException {
+        String sql = "SELECT pg_get_constraintdef(oid) FROM pg_constraint "
+                + "WHERE conrelid='email_outbox'::regclass AND conname='email_outbox_event_type_check'";
+        try (var statement = c.prepareStatement(sql); var rs = statement.executeQuery()) {
+            if (!rs.next() || !rs.getString(1).contains("PAID"))
+                throw new IllegalStateException("Chưa chạy migration V013");
+        }
+    }
+
+    private static void checkSchema(Connection c, String migration, String sql) {
+        try (var statement = c.prepareStatement(sql);
+             var ignored = statement.executeQuery()) { }
+        catch (SQLException e) {
+            throw new IllegalStateException("Không kiểm tra được schema của migration " + migration, e);
         }
     }
 

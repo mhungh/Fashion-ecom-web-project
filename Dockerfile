@@ -1,10 +1,19 @@
+# Tầng 1: build WAR từ source. Không cần build ở máy rồi commit file WAR.
+FROM maven:3.9.16-eclipse-temurin-21-noble AS build
+WORKDIR /app
+COPY maven-settings.xml pom.xml ./
+COPY src ./src
+RUN mvn -B -ntp -s maven-settings.xml -Daether.connector.http.retryHandler.count=5 -DskipTests package \
+    && cp /root/.m2/repository/org/postgresql/postgresql/*/postgresql-*.jar /app/postgresql.jar
+
+# Tầng 2: chỉ Tomcat, driver và WAR.
 FROM tomcat:10.1-jdk21-temurin-noble
 
 ENV CATALINA_OPTS="-Dorg.apache.tomcat.util.digester.PROPERTY_SOURCE=org.apache.tomcat.util.digester.EnvironmentPropertySource -Xms64m -Xmx256m"
 
 RUN sed -i 's/<Server port="8005"/<Server port="-1"/' "$CATALINA_HOME/conf/server.xml"
 
-RUN sed -i 's/<Connector port="8080"/<Connector port="8080" scheme="https" secure="true" proxyPort="443" proxyName="fashion-ecom-web-project.onrender.com"/' "$CATALINA_HOME/conf/server.xml"
+RUN sed -i 's/<Connector port="8080"/<Connector port="8080" scheme="https" secure="true" proxyPort="443" proxyName="${RENDER_EXTERNAL_HOSTNAME}"/' "$CATALINA_HOME/conf/server.xml"
 
 RUN printf '%s\n' \
     'handlers = java.util.logging.ConsoleHandler' \
@@ -14,8 +23,8 @@ RUN printf '%s\n' \
     'java.util.logging.ConsoleHandler.encoding = UTF-8' \
     > "$CATALINA_HOME/conf/logging.properties"
 
-COPY deploy/render/postgresql.jar /usr/local/tomcat/lib/postgresql.jar
-COPY deploy/render/fashion-ecommerce.war /usr/local/tomcat/webapps/fashion-ecommerce.war
+COPY --from=build /app/postgresql.jar /usr/local/tomcat/lib/postgresql.jar
+COPY --from=build /app/target/fashion-ecommerce.war /usr/local/tomcat/webapps/fashion-ecommerce.war
 
 # Trang gốc "/" chuyển sang ứng dụng, để gõ tên miền là vào được.
 RUN mkdir -p "$CATALINA_HOME/webapps/ROOT" \

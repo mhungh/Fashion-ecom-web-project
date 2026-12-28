@@ -6,6 +6,7 @@ import com.fasterxml.jackson.core.JacksonException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fashionstore.exception.BusinessException;
 import jakarta.servlet.*;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.util.Map;
@@ -28,21 +29,22 @@ public final class ErrorHandlingFilter implements Filter {
         // Lỗi nghiệp vụ đã có mã HTTP và thông báo phù hợp.
         } catch (BusinessException e) {
             // Giữ mã lỗi do dịch vụ cung cấp, ví dụ 409 khi thiếu tồn.
-            write((HttpServletResponse) response, e.status(), e.getMessage());
+            write((HttpServletRequest) request, (HttpServletResponse) response, e.status(), e.getMessage());
         // JSON không đọc được hoặc tham số sai định dạng.
         } catch (JacksonException | IllegalArgumentException e) {
             // Trả mã 400 để phía gọi sửa dữ liệu.
-            write((HttpServletResponse) response, 400, "Dữ liệu gửi lên không hợp lệ");
+            write((HttpServletRequest) request, (HttpServletResponse) response, 400, "Dữ liệu gửi lên không hợp lệ");
         // Xử lý các ngoại lệ khác chưa có nhánh riêng.
         } catch (Exception e) {
             // Lưu nguyên nhân chi tiết để chẩn đoán trên máy chủ.
             LOG.log(Level.SEVERE, "Application request failed", e);
             // Chỉ gửi lỗi 500 chung cho trình duyệt.
-            write((HttpServletResponse) response, 500, "Máy chủ gặp lỗi, hãy thử lại sau");
+            write((HttpServletRequest) request, (HttpServletResponse) response, 500, "Máy chủ gặp lỗi, hãy thử lại sau");
         }
     }
     // Tạo phản hồi JSON dùng chung cho các loại lỗi.
-    private void write(HttpServletResponse response, int status, String message) throws IOException {
+    private void write(HttpServletRequest request, HttpServletResponse response, int status, String message)
+            throws IOException, ServletException {
         // Nếu HTTP đã gửi header thì không thể thay phản hồi.
         if (response.isCommitted()) return;
         // Xóa nội dung và header cũ trước khi viết lỗi.
@@ -51,6 +53,17 @@ public final class ErrorHandlingFilter implements Filter {
         response.setHeader("Cache-Control", "no-store");
         // Gắn mã HTTP tương ứng.
         response.setStatus(status);
+        // Người dùng mở trang bằng trình duyệt thì hiện trang lỗi; lời gọi fetch vẫn nhận JSON.
+        String accept = request.getHeader("Accept");
+        if ("GET".equals(request.getMethod()) && accept != null && accept.contains("text/html")) {
+            boolean admin = request.getServletPath().startsWith("/api/admin/");
+            request.setAttribute("error", message);
+            request.setAttribute("retryUrl", request.getRequestURI()
+                    + (request.getQueryString() == null ? "" : "?" + request.getQueryString()));
+            request.setAttribute("homePath", admin ? "/api/admin/home" : "/store/catalog");
+            request.getRequestDispatcher("/WEB-INF/views/error.jsp").forward(request, response);
+            return;
+        }
         // Đánh dấu nội dung là JSON.
         response.setContentType("application/json");
         // Sử dụng bảng mã UTF-8.
