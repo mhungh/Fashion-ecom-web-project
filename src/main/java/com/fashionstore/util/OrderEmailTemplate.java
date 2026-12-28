@@ -3,6 +3,7 @@ package com.fashionstore.util;
 import com.fashionstore.enums.OrderStatus;
 import com.fashionstore.model.EmailNotification;
 import java.math.BigDecimal;
+import java.net.URI;
 import java.text.NumberFormat;
 import java.util.Locale;
 
@@ -66,7 +67,7 @@ public final class OrderEmailTemplate {
                 </table>
                 </body></html>
                 """.formatted(statusLabel(mail.eventType()), eventTitle(mail.eventType()), description,
-                escape(mail.orderNumber()), itemRows(mail.itemSummary()), money(mail.orderTotal()), shipping);
+                escape(mail.orderNumber()), itemRows(mail), money(mail.orderTotal()), shipping);
     }
 
     private static String eventTitle(OrderStatus status) {
@@ -87,7 +88,31 @@ public final class OrderEmailTemplate {
         };
     }
 
-    private static String itemRows(String summary) {
+    private static String itemRows(EmailNotification mail) {
+        if (!mail.items().isEmpty()) {
+            StringBuilder rows = new StringBuilder();
+            for (EmailNotification.Item item : mail.items()) {
+                String image = safeImageUrl(item.imageUrl());
+                rows.append("<tr><td style=\"padding:13px 0;border-bottom:1px solid #eee;\">")
+                    .append("<table role=\"presentation\" width=\"100%\" cellspacing=\"0\" cellpadding=\"0\" border=\"0\"><tr>");
+                if (image != null) {
+                    rows.append("<td width=\"88\" valign=\"top\" style=\"padding-right:12px;\">")
+                        .append("<img width=\"76\" style=\"display:block;width:76px;max-width:76px;height:auto;border:0;\" src=\"")
+                        .append(escape(image)).append("\" alt=\"")
+                        .append(escape(item.productName())).append("\"></td>");
+                }
+                rows.append("<td valign=\"middle\" style=\"font-size:14px;line-height:1.5;overflow-wrap:anywhere;\">")
+                    .append("<strong>").append(escape(item.productName())).append(" x ")
+                    .append(item.quantity()).append("</strong>")
+                    .append("<div style=\"font-size:12px;color:#696d69;\">")
+                    .append(escape(item.sku())).append("</div>")
+                    .append("<div>").append(money(item.unitPrice())).append(" / sản phẩm</div>")
+                    .append("</td></tr></table></td></tr>");
+            }
+            return rows.toString();
+        }
+        // Older outbox entries without accessible order details retain their text summary.
+        String summary = mail.itemSummary();
         StringBuilder rows = new StringBuilder();
         if (summary != null) {
             summary.lines().filter(line -> !line.isBlank()).forEach(line -> rows.append(
@@ -96,6 +121,21 @@ public final class OrderEmailTemplate {
         }
         return rows.isEmpty() ? "<tr><td style=\"padding:13px 0;font-size:14px;\">Không có thông tin sản phẩm.</td></tr>"
                 : rows.toString();
+    }
+
+    // Refer to public HTTPS images only; do not fetch URLs on the application server.
+    private static String safeImageUrl(String raw) {
+        if (raw == null || raw.isBlank() || raw.length() > 2048) return null;
+        try {
+            URI uri = URI.create(raw.strip());
+            if (!"https".equalsIgnoreCase(uri.getScheme()) || uri.getHost() == null
+                    || uri.getUserInfo() != null || uri.getFragment() != null
+                    || uri.getPort() == 0 || uri.getPort() > 65535) return null;
+            String ascii = uri.toASCIIString();
+            return ascii.length() <= 2048 ? ascii : null;
+        } catch (IllegalArgumentException e) {
+            return null;
+        }
     }
 
     private static String shippingDetails(EmailNotification mail) {

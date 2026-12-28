@@ -6,6 +6,8 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.UUID;
 
 public final class EmailOutboxDAO {
@@ -68,9 +70,39 @@ public final class EmailOutboxDAO {
                         OrderStatus.valueOf(rs.getString("event_type")), rs.getString("recipient_email"),
                         rs.getString("order_number"), rs.getBigDecimal("order_total"),
                         rs.getString("item_summary"), rs.getString("carrier"),
-                        rs.getString("tracking_number"), rs.getInt("attempts"), token);
+                        rs.getString("tracking_number"), rs.getInt("attempts"), token,
+                        findItems(c,rs.getLong("order_id")));
             }
         }
+    }
+
+    // Keep purchased names/prices from order_items; resolve the current catalog image at delivery.
+    private List<EmailNotification.Item> findItems(Connection c, long orderId) throws SQLException {
+        String sql = """
+                SELECT oi.product_name, oi.sku, oi.quantity, oi.unit_price, img.image_url
+                FROM order_items oi
+                LEFT JOIN product_variants v ON v.id=oi.variant_id
+                LEFT JOIN LATERAL (
+                    SELECT i.image_url FROM product_images i
+                    WHERE i.product_id=v.product_id
+                    ORDER BY i.is_primary DESC,i.sort_order,i.id
+                    LIMIT 1
+                ) img ON true
+                WHERE oi.order_id=?
+                ORDER BY oi.id
+                """;
+        List<EmailNotification.Item> items = new ArrayList<>();
+        try (PreparedStatement ps = c.prepareStatement(sql)) {
+            ps.setLong(1, orderId);
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    items.add(new EmailNotification.Item(rs.getString("product_name"),
+                            rs.getString("sku"), rs.getInt("quantity"), rs.getBigDecimal("unit_price"),
+                            rs.getString("image_url")));
+                }
+            }
+        }
+        return items;
     }
 
     public boolean markSent(Connection c, EmailNotification mail) throws SQLException {
