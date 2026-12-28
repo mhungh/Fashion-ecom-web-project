@@ -21,6 +21,24 @@ COPY deploy/render/fashion-ecommerce.war /usr/local/tomcat/webapps/fashion-ecomm
 RUN mkdir -p "$CATALINA_HOME/webapps/ROOT" \
     && echo '<% response.sendRedirect("/fashion-ecommerce/"); %>' > "$CATALINA_HOME/webapps/ROOT/index.jsp"
 
+# Bảo mật: thêm header cho mọi phản hồi (filter khai báo trong conf/web.xml của Tomcat).
+COPY deploy/security /tmp/security
+RUN javac -cp "$CATALINA_HOME/lib/servlet-api.jar" -d /tmp/classes /tmp/security/SecurityHeadersFilter.java \
+    && jar --create --file "$CATALINA_HOME/lib/security-headers.jar" -C /tmp/classes . \
+    && sed -i '/^<\/web-app>/d' "$CATALINA_HOME/conf/web.xml" \
+    && cat /tmp/security/web-fragment.xml >> "$CATALINA_HOME/conf/web.xml" \
+    && rm -rf /tmp/security /tmp/classes
+
+# Filter trên phải chạy trước filter đăng nhập, nên chèn thêm vào đầu web.xml của ứng dụng.
+RUN cd /tmp && war="$CATALINA_HOME/webapps/fashion-ecommerce.war" \
+    && jar --extract --file "$war" WEB-INF/web.xml \
+    && sed -i '0,/<filter>/s##<filter><filter-name>securityHeaders</filter-name><filter-class>SecurityHeadersFilter</filter-class></filter><filter-mapping><filter-name>securityHeaders</filter-name><url-pattern>/*</url-pattern></filter-mapping>\n    <filter>#' WEB-INF/web.xml \
+    && grep -q securityHeaders WEB-INF/web.xml \
+    && jar --update --file "$war" WEB-INF/web.xml && rm -rf WEB-INF
+
+# Bảo mật: trang lỗi không hiện phiên bản Tomcat và stack trace.
+RUN sed -i 's#</Host>#<Valve className="org.apache.catalina.valves.ErrorReportValve" showReport="false" showServerInfo="false"/></Host>#' "$CATALINA_HOME/conf/server.xml"
+
 EXPOSE 8080
 
 CMD ["catalina.sh", "run"]
