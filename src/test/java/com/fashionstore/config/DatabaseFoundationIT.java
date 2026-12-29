@@ -61,8 +61,34 @@ class DatabaseFoundationIT {
             statement.execute("CREATE SCHEMA " + SCHEMA);
             schemaCreated = true;
         }
-        isolated = DataSourceProvider.create(app);
-        isolated.setCurrentSchema(SCHEMA);
+        isolated = new PGSimpleDataSource() {
+            @Override
+            public Connection getConnection() throws SQLException {
+                Connection c = super.getConnection();
+                try {
+                    c.setSchema(SCHEMA);
+
+                    if (!SCHEMA.equals(c.getSchema())) {
+                        throw new SQLException("Test schema isolation failed");
+                    }
+
+                    return c;
+                } catch (SQLException | RuntimeException e) {
+                    try {
+                        c.close();
+                    } catch (SQLException closeError) {
+                        e.addSuppressed(closeError);
+                    }
+                    throw e;
+                }
+            }
+        };
+
+        isolated.setUrl(app.dbUrl());
+        isolated.setUser(app.dbUsername());
+        isolated.setPassword(app.dbPassword());
+        isolated.setSslfactory(
+                "org.postgresql.ssl.DefaultJavaSSLFactory");
         tx = new TransactionManager(isolated);
         tx.inTransaction(c -> {
             // The test DataSource sets search_path on every connection; fail before any DDL if isolation fails.
