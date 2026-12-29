@@ -59,6 +59,13 @@ class BrevoMailClientTest {
             new BrevoMailClient(production,HttpClient.newHttpClient(),endpoint)
                     .sendMail("customer@example.invalid","Đơn hàng","<p>test</p>");
             assertEquals("customer@example.invalid",payload.get().at("/to/0/email").asText());
+            var development = MailConfig.fromEnvironment(Map.of("MAIL_ENABLED","true","MAIL_TRANSPORT","brevo",
+                    "APP_ENV","development","MAIL_API_KEY","fixture-key","MAIL_FROM","store@example.invalid",
+                    "MAIL_ALLOW_CUSTOMER_EMAIL","true")).orElseThrow();
+            new BrevoMailClient(development,HttpClient.newHttpClient(),endpoint)
+                    .sendMail("another-customer@example.invalid","Đơn hàng mới","<p>test</p>");
+            assertEquals("another-customer@example.invalid",payload.get().at("/to/0/email").asText());
+            assertEquals("store@example.invalid",payload.get().at("/sender/email").asText());
         } finally {
             server.stop(0);
         }

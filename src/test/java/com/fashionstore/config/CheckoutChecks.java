@@ -213,9 +213,10 @@ final class CheckoutChecks {
     }
 
     static void emailOutboxLifecycleAndRetry(TransactionManager tx,long admin) {
-        Buyer buyer=buyer(tx); SKU sku=sku(tx,2);
+        Buyer buyer=buyer(tx); SKU sku=sku(tx,2), noImage=sku(tx,2);
         var cart=new CartService(tx,new CatalogService(tx)); var checkout=new CheckoutService(tx);
         cart.addItem(buyer.id(),sku.variant(),1);
+        cart.addItem(buyer.id(),noImage.variant(),1);
         var request=ready(checkout,buyer,request(buyer,""));
         long order=checkout.place(buyer.id(),request);
         assertEquals(order,checkout.place(buyer.id(),request));
@@ -235,10 +236,20 @@ final class CheckoutChecks {
         // A failed SMTP attempt must not change the committed order.
         String number=checkout.receipt(buyer.id(),order).order().orderNumber();
         List<String> attempts=new ArrayList<>();
+        String primaryImage="https://images.example.invalid/primary.jpg";
+        String secondaryImage="https://images.example.invalid/secondary.jpg";
         var worker=new EmailNotificationService(tx,(recipient,subject,body)->{
             if (subject.endsWith(number)) {
                 attempts.add(subject);
-                if (attempts.size()==1) throw new jakarta.mail.MessagingException("Synthetic SMTP failure");
+                assertTrue(body.contains(sku.code()));
+                assertTrue(body.contains(noImage.code()));
+                if (attempts.size()==1) {
+                    assertFalse(body.contains("<img "));
+                    throw new jakarta.mail.MessagingException("Synthetic SMTP failure");
+                }
+                assertTrue(body.contains(primaryImage));
+                assertFalse(body.contains(secondaryImage));
+                assertEquals(1,body.split("<img ",-1).length-1);
                 if (attempts.size()==4) assertTrue(body.contains("TRACK-EMAIL"));
             }
         });
@@ -247,6 +258,10 @@ final class CheckoutChecks {
         assertEquals(1,attempts.size());
         assertEquals(1,count(tx,"SELECT count(*) FROM email_outbox WHERE order_id=? AND attempts=1 AND status='PENDING'",order));
         assertEquals(OrderStatus.SHIPPED,checkout.receipt(buyer.id(),order).order().status());
+        // Images added by Admin after enqueue must appear at the next delivery attempt.
+        var products=new ProductService(tx);
+        products.saveImage(null,sku.product(),secondaryImage,false,0);
+        products.saveImage(null,sku.product(),primaryImage,true,10);
         tx.inTransaction(c->{
             try (var ps=c.prepareStatement("UPDATE email_outbox SET next_attempt_at=now() WHERE order_id=? AND event_type='PENDING'")) {
                 ps.setLong(1,order); ps.executeUpdate();

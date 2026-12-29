@@ -23,11 +23,25 @@ MAIL_REDIRECT_TO=
 
 Điền key, sender đã được xác minh và mailbox thử nghiệm của chính mình trong
 environment của Tomcat hoặc Render. Không commit secret. SMTP settings không cần
-cho Brevo. Ngoài production, redirect là bắt buộc để không gửi nhầm cho khách.
+cho Brevo. Mặc định ngoài production phải dùng MAIL_REDIRECT_TO.
 Chỉ dùng DB riêng có dữ liệu tổng hợp, không bật gửi thật cho outbox cũ chưa kiểm tra.
-Khi đã nghiệm thu và thực sự muốn gửi đúng người nhận, cấu hình production và bỏ
-MAIL_REDIRECT_TO, sau khi xác nhận dữ liệu và quyền gửi. SMTP local vẫn dùng
-MAIL_TRANSPORT=smtp và các cấu hình SMTP hiện có.
+
+### Gửi đúng email khách hàng trong môi trường demo
+
+Khi được phép gửi đến địa chỉ khách hàng, có thể giữ APP_ENV=development và đặt:
+
+```dotenv
+MAIL_ALLOW_CUSTOMER_EMAIL=true
+```
+
+Xóa MAIL_REDIRECT_TO trong cùng lần cập nhật cấu hình. Không bật đồng thời hai chế độ.
+MAIL_ALLOW_CUSTOMER_EMAIL mặc định false, chỉ áp dụng cho Brevo;
+không cho phép bật trong APP_ENV=local hoặc test. Production vẫn giữ chính sách cũ.
+Trước khi bật, kiểm tra các hàng PENDING/SENDING trong email_outbox và xác nhận
+mọi địa chỉ đích đều được phép nhận mail. Tránh gửi thông báo cho dữ liệu cũ.
+Để trở lại chế độ test, đặt MAIL_ALLOW_CUSTOMER_EMAIL=false và thiết lập lại
+MAIL_REDIRECT_TO đến hộp thư thử nghiệm. Không cần đổi sender, API key hay schema.
+SMTP local vẫn dùng MAIL_TRANSPORT=smtp và các cấu hình SMTP hiện có.
 
 ## Kiểm thử
 

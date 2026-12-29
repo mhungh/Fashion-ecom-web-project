@@ -22,15 +22,24 @@ public record MailConfig(String host, int port, String security, String from,
         String transport = env.getOrDefault("MAIL_TRANSPORT", "smtp").trim().toLowerCase(Locale.ROOT);
         if (!Set.of("smtp", "brevo").contains(transport))
             throw new IllegalStateException("MAIL_TRANSPORT must be smtp or brevo");
-        boolean production = "production".equals(env.getOrDefault("APP_ENV","development").trim());
+        String mode = env.getOrDefault("APP_ENV","development").trim();
+        boolean production = "production".equals(mode);
         String from = address(required(env,"MAIL_FROM"));
         String redirect = env.getOrDefault("MAIL_REDIRECT_TO","").trim();
         if (!redirect.isEmpty()) redirect = address(redirect);
         if (production && !redirect.isEmpty())
             throw new IllegalStateException("MAIL_REDIRECT_TO is for non-production testing only");
         if ("brevo".equals(transport)) {
-            if (!production && redirect.isEmpty())
-                throw new IllegalStateException("Set MAIL_REDIRECT_TO for Brevo outside production");
+            String allow = env.getOrDefault("MAIL_ALLOW_CUSTOMER_EMAIL","false").trim().toLowerCase(Locale.ROOT);
+            if (!Set.of("true","false").contains(allow))
+                throw new IllegalStateException("MAIL_ALLOW_CUSTOMER_EMAIL must be true or false");
+            boolean direct = "true".equals(allow);
+            if (direct && !redirect.isEmpty())
+                throw new IllegalStateException("Remove MAIL_REDIRECT_TO when MAIL_ALLOW_CUSTOMER_EMAIL is true");
+            if (direct && !production && !"development".equals(mode))
+                throw new IllegalStateException("Direct Brevo delivery is not allowed in local/test mode");
+            if (!production && redirect.isEmpty() && !direct)
+                throw new IllegalStateException("Set MAIL_REDIRECT_TO or explicitly enable MAIL_ALLOW_CUSTOMER_EMAIL in development");
             return Optional.of(new MailConfig("",0,"",from,"","",redirect,
                     transport,required(env,"MAIL_API_KEY")));
         }
