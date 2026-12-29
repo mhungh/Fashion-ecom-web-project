@@ -140,5 +140,10 @@ public class AddressService {
         address.setWard(AccountValidation.required(address.getWard(),100,"Phường, xã"));
         address.setCity(AccountValidation.required(address.getCity(),100,"Tỉnh, thành phố"));
         address.setDistrict(AccountValidation.optional(address.getDistrict(),100,"Quận, huyện"));
+        // Checkout ghép 4 phần bằng ", " và chỉ nhận tối đa 500 ký tự, nên chặn ngay từ đây.
+        String district = address.getDistrict();
+        int joined = address.getStreet().length() + address.getWard().length() + address.getCity().length() + 4
+                + (district == null || district.isBlank() ? 0 : district.length() + 2);
+        if (joined > 500) throw new IllegalArgumentException("Địa chỉ quá dài (tối đa 500 ký tự)");
     }
 }

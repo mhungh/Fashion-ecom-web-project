@@ -85,6 +85,7 @@ class DatabaseFoundationIT {
         apply("database/migrations/V011__inventory_adjustment_requests.sql");
         apply("database/migrations/V012__inventory_adjustment_audit.sql");
         apply("database/migrations/V013__email_payment_event.sql");
+        apply("database/migrations/V014__email_cancel_event.sql");
         initialAdmin=new com.fashionstore.service.StaffService(tx).bootstrapFirstAdmin("bootstrap-"+UUID.randomUUID()+"@example.invalid",PASSWORD);
     }
 
@@ -95,6 +96,8 @@ class DatabaseFoundationIT {
     @Test void onlineSuccess() throws Exception { CheckoutChecks.online(tx,initialAdmin,true); }
     @Test void onlinePaidAfterCancel() throws Exception { CheckoutChecks.paidAfterCancel(tx,initialAdmin); }
     @Test void onlineFailure() throws Exception { CheckoutChecks.online(tx,initialAdmin,false); }
+    @Test void customerCancelRules() throws Exception { CheckoutChecks.customerCancel(tx,initialAdmin); }
+    @Test void abandonedVnPayReleasesStock() { CheckoutChecks.expiredVnPayReleasesStock(tx); }
     @Test void checkoutCollectCodOnce() { CheckoutChecks.collectCod(tx,initialAdmin); }
     @Test void emailOutboxLifecycleAndRetry() { CheckoutChecks.emailOutboxLifecycleAndRetry(tx,initialAdmin); }
     @RepeatedTest(3)

@@ -491,4 +491,75 @@ final class CheckoutChecks {
         String query=String.join("&",p.entrySet().stream().map(Object::toString).toList());
         p.put("vnp_SecureHash",HexFormat.of().formatHex(mac.doFinal(query.getBytes())));
     }
+
+    /** Khách tự hủy: chỉ đơn của mình, chỉ trước khi xuất kho, đơn VNPay đã trả thì vào danh sách chờ hoàn. */
+    static void customerCancel(TransactionManager tx, long admin) throws Exception {
+        var buyer = buyer(tx);
+        var other = buyer(tx);
+        var sku = sku(tx, 5);
+        var cart = new CartService(tx, new CatalogService(tx));
+        var checkout = new CheckoutService(tx);
+        var orders = com.fashionstore.service.StaffServices.orders(tx);
+        var shipments = com.fashionstore.service.StaffServices.shipments(tx);
+        cart.addItem(buyer.id(), sku.variant(), 2);
+        long mine = checkout.place(buyer.id(), ready(checkout, buyer, request(buyer, "")));
+        assertThrows(NotFoundException.class, () -> orders.cancelByCustomer(mine, other.id(), ""));
+        orders.cancelByCustomer(mine, buyer.id(), "Doi y");
+        assertEquals(OrderStatus.CANCELLED, orders.get(mine).order().status());
+        assertEquals(0, count(tx, "SELECT reserved FROM inventory_items WHERE variant_id=?", sku.variant()));
+        assertThrows(ConflictException.class, () -> orders.cancelByCustomer(mine, buyer.id(), ""));
+        assertEquals(1, count(tx, "SELECT count(*) FROM email_outbox WHERE event_type='CANCELLED' AND order_id=?", mine));
+
+        cart.addItem(buyer.id(), sku.variant(), 1);
+        long sent = checkout.place(buyer.id(), ready(checkout, buyer, request(buyer, "")));
+        orders.transition(sent, OrderStatus.CONFIRMED, admin, "t");
+        orders.transition(sent, OrderStatus.PROCESSING, admin, "t");
+        long shipment = shipments.create(sent, "Carrier", "TRACK-" + unique()).id();
+        shipments.transition(shipment, ShipmentStatus.SHIPPED, admin, "t");
+        assertThrows(ConflictException.class, () -> orders.cancelByCustomer(sent, buyer.id(), ""));
+        assertEquals(OrderStatus.SHIPPED, orders.get(sent).order().status());
+
+        cart.addItem(buyer.id(), sku.variant(), 1);
+        var draft = new CheckoutRequest(buyer.address(), "Test Buyer", "0901234567", "", UUID.randomUUID(), null, PaymentMethod.VNPAY);
+        var req = new CheckoutRequest(draft.addressId(), draft.recipientName(), draft.recipientPhone(), "",
+                draft.requestKey(), checkout.preview(buyer.id(), draft).hash(), PaymentMethod.VNPAY);
+        long paid = checkout.place(buyer.id(), req, (email, order) -> {});
+        tx.inTransaction(c -> {
+            try (var s = c.prepareStatement("UPDATE payments SET status='PAID', collected_at=now(), vnp_transaction_no='99' "
+                    + "WHERE id=(SELECT payment_id FROM orders WHERE id=?)")) {
+                s.setLong(1, paid);
+                s.executeUpdate();
+            }
+            return null;
+        });
+        orders.cancelByCustomer(paid, buyer.id(), "");
+        assertEquals(PaymentStatus.PAID, orders.get(paid).payment().status());
+        var payments = new PaymentService(tx);
+        assertTrue(payments.refundDue().stream().anyMatch(r -> r.orderId() == paid));
+        payments.recordRefund(paid);
+        assertEquals(PaymentStatus.REFUNDED, orders.get(paid).payment().status());
+    }
+
+    /** Đơn VNPay bỏ dở bị hủy và nhả hàng; đơn còn mới và đơn COD không bị đụng. */
+    static void expiredVnPayReleasesStock(TransactionManager tx) {
+        var buyer = buyer(tx);
+        var sku = sku(tx, 3);
+        var cart = new CartService(tx, new CatalogService(tx));
+        var checkout = new CheckoutService(tx);
+        var orders = com.fashionstore.service.StaffServices.orders(tx);
+        cart.addItem(buyer.id(), sku.variant(), 1);
+        var draft = new CheckoutRequest(buyer.address(), "Test Buyer", "0901234567", "", UUID.randomUUID(), null, PaymentMethod.VNPAY);
+        var req = new CheckoutRequest(draft.addressId(), draft.recipientName(), draft.recipientPhone(), "",
+                draft.requestKey(), checkout.preview(buyer.id(), draft).hash(), PaymentMethod.VNPAY);
+        long online = checkout.place(buyer.id(), req, (email, order) -> {});
+        cart.addItem(buyer.id(), sku.variant(), 1);
+        long cod = checkout.place(buyer.id(), ready(checkout, buyer, request(buyer, "")));
+        orders.cancelExpiredVnPay(java.time.Duration.ofMinutes(30));
+        assertEquals(OrderStatus.PENDING, orders.get(online).order().status());
+        orders.cancelExpiredVnPay(java.time.Duration.ofMinutes(-1));
+        assertEquals(OrderStatus.CANCELLED, orders.get(online).order().status());
+        assertEquals(PaymentStatus.CANCELLED, orders.get(online).payment().status());
+        assertEquals(OrderStatus.PENDING, orders.get(cod).order().status());
+        assertEquals(1, count(tx, "SELECT reserved FROM inventory_items WHERE variant_id=?", sku.variant()));
+    }
 }

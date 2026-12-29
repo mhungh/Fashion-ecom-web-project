@@ -37,6 +37,7 @@ public final class InventoryService {
     // delta là mức thay đổi, ví dụ nhập 5 truyền +5, giảm 2 truyền -2.
     // requestId do trình duyệt sinh. Gửi lại cùng mã thì chỉ trả tồn hiện tại, không cộng lần nữa.
     public InventoryItem adjust(UUID requestId, long variantId, int delta, Long staffId, String reason) {
+        // Không có mã yêu cầu thì không chống được cộng trùng, nên từ chối.
         if (requestId == null) throw new ValidationException("Thiếu mã yêu cầu requestId");
         // Kiểm tra mã biến thể trước khi truy cập kho.
         CommonValidation.id(variantId, "variantId");
@@ -44,16 +45,21 @@ public final class InventoryService {
         if (delta == 0) throw new ValidationException("Chênh lệch phải khác 0");
         // Ghi mã yêu cầu và cập nhật tồn trong cùng một giao dịch.
         return transactions.inTransaction(c -> {
+            // Đọc dòng tồn hiện tại của biến thể.
             InventoryItem item = dao.findByVariant(c, variantId);
             if (item == null) throw new ConflictException("Không tìm thấy mặt hàng trong kho");
-            // Mã đã có nghĩa là lần trước đã commit.
+            // Chuẩn hóa lý do, không nhập thì để trống (null).
             String normalizedReason = CommonValidation.reason(reason, null);
+            // insert trả false khi mã yêu cầu đã tồn tại, tức là lần trước đã commit.
             if (!adjustments.insert(c, requestId, variantId, delta, staffId, normalizedReason)) {
+                // Cùng mã nhưng nội dung khác là dùng sai mã, báo xung đột.
                 if (!adjustments.matches(c, requestId, variantId, delta, staffId, normalizedReason))
                     throw new ConflictException("Mã yêu cầu đã dùng cho một lần điều chỉnh khác");
+                // Cùng mã, cùng nội dung: chỉ trả tồn hiện tại, không cộng lần hai.
                 return dao.findByVariant(c, variantId);
             }
             try {
+                // Model tính thử trước để có thông báo lỗi dễ hiểu.
                 item.adjustOnHand(delta);
             } catch (IllegalStateException e) {
                 throw new ConflictException(e.getMessage());
@@ -93,9 +99,11 @@ public final class InventoryService {
         // Nếu tự commit từng lệnh, lỗi ở SKU sau sẽ không hoàn tác được SKU trước.
         CommonValidation.callerTransaction(c, "Inventory mutation");
         try {
+            // Đọc tồn và thử phép tính trên model (lớp kiểm tra thứ nhất).
             InventoryItem item = dao.findByVariant(c, variantId);
             if (item == null) throw new ConflictException("Không tìm thấy mặt hàng trong kho");
             try {
+                // Gọi đúng phép tính theo loại thao tác.
                 switch (operation) {
                     case RESERVE -> item.reserve(quantity);
                     case RELEASE -> item.release(quantity);
@@ -115,7 +123,7 @@ public final class InventoryService {
             };
             // Không có dòng được cập nhật. Ném lỗi để giao dịch ngoài rollback.
             if (!changed) throw new ConflictException("Tồn kho vừa thay đổi hoặc không đủ hàng");
-        // Bắt lỗi JDBC riêng với trường hợp thiếu tồn.
+        // Đây là lỗi database, khác với trường hợp thiếu tồn ở trên.
         } catch (SQLException e) {
             // Giữ nguyên nguyên nhân SQL để truy tìm lỗi.
             throw new DataAccessException("Inventory operation failed", e);

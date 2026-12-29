@@ -13,5 +13,13 @@
 <c:if test="${not empty receipt.payment}"><p>Phương thức: <c:out value="${receipt.payment.method.label}"/> · Thanh toán: <strong><c:out value="${receipt.payment.status.label}"/></strong></p>
 <p>Mã thanh toán: <c:out value="${receipt.payment.transactionReference}"/></p><c:if test="${receipt.payment.status eq 'PENDING'}"><c:choose><c:when test="${receipt.payment.method eq 'COD'}"><p>Bạn thanh toán khi nhận hàng.</p></c:when>
 <c:otherwise><p>Đang chờ xác nhận từ cổng thử nghiệm VNPAY. Tải lại trang để kiểm tra trước khi đặt lại.</p></c:otherwise></c:choose></c:if></c:if>
+<%-- Hàng chưa xuất kho thì khách tự hủy được. --%>
+<c:if test="${receipt.order.cancellable}"><form method="post" action="<c:url value='/customer/orders'/>">
+<input type="hidden" name="csrfToken" value="<c:out value='${csrfToken}'/>"><input type="hidden" name="id" value="${receipt.order.id}">
+<label>Lý do hủy (không bắt buộc)<input type="text" name="reason" maxlength="300"></label>
+<button type="submit" class="danger">Hủy đơn hàng</button></form></c:if>
+<%-- Đơn đã hủy mà tiền VNPay đã thu thì báo khách chờ hoàn. --%>
+<c:if test="${receipt.order.status eq 'CANCELLED' and receipt.payment.status eq 'PAID'}"><p class="message">Đơn đã hủy. Cửa hàng sẽ hoàn lại tiền bạn đã thanh toán.</p></c:if>
+<a class="button-link" href="<c:url value='/customer/orders'/>">Đơn của tôi</a>
 <a class="button-link" href="<c:url value='/store/catalog'/>">Tiếp tục mua sắm</a></section>
 </main></body></html>

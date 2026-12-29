@@ -107,7 +107,8 @@ public final class CheckoutService {
         });
     }
     public Receipt receipt(long customer,long orderId){return tx.inTransaction(c->{
-        Order order=orders.findById(c,orderId);
+        // Khóa dòng đơn đến khi đọc xong, để việc hủy không chen vào giữa lúc đọc đơn và đọc thanh toán.
+        Order order=orders.findByIdForUpdate(c,orderId);
         if(order==null||order.customerId()!=customer)throw new NotFoundException("Không tìm thấy đơn hàng");
         return new Receipt(order,orderItems.findByOrder(c,orderId),new PaymentDAO().findByOrder(c,orderId,false));
     });}

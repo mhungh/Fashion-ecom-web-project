@@ -25,6 +25,7 @@ public final class ShipmentService {
     private final InventoryService inventory;
     // Bao các bước liên quan trong một giao dịch.
     private final TransactionManager transactions;
+    // Xếp thư 'đã gửi hàng' vào email_outbox.
     private final EmailOutboxDAO emails = new EmailOutboxDAO();
 
     // Nhận các thành phần làm việc với cùng cơ sở dữ liệu.
@@ -87,10 +88,13 @@ public final class ShipmentService {
             // Không tìm thấy thì trả lỗi 404.
             if (current == null) throw new NotFoundException("Không tìm thấy vận đơn");
             // Khóa đơn trước mọi thao tác ghi để tránh xung đột với hủy đơn.
-            Order order = requireOrder(c, current.orderId()); // lock order before side effects
+            Order order = requireOrder(c, current.orderId()); // khóa đơn trước khi ghi
+            // Không cho hủy riêng vận đơn, vì đơn và phần hàng đang giữ sẽ bị treo.
             if (target == ShipmentStatus.CANCELLED)
                 throw new ConflictException("Muốn hủy vận đơn chờ thì hủy đơn hàng");
+            // Nhớ trạng thái cũ để quyết định nhánh xử lý.
             ShipmentStatus from = current.status();
+            // Model vận đơn kiểm tra bước chuyển, ví dụ không nhảy từ PENDING thẳng sang DELIVERED.
             try {
                 current.changeStatus(target);
             } catch (IllegalStateException e) {
@@ -106,7 +110,7 @@ public final class ShipmentService {
                 deliver(c, current, order, from, actor, reason);
             // Những lần đang giao, thất bại hay giao lại chỉ tác động đến vận đơn.
             } else {
-                // FAILED keeps order SHIPPED; FAILED -> IN_TRANSIT is retry and never deducts stock.
+                // Giao thất bại thì đơn vẫn SHIPPED. FAILED sang IN_TRANSIT là giao lại, không trừ kho lần nữa.
                 // Đổi trạng thái có điều kiện mà không gọi deduct thêm lần nữa.
                 changeShipment(c, current.id(), from, target);
             }
@@ -118,15 +122,17 @@ public final class ShipmentService {
     // Xuất kho cho toàn bộ đơn. Lỗi ở một dòng sẽ hoàn tác các dòng đã xử lý.
     private void dispatch(Connection c, Shipment shipment, Order order, ShipmentStatus shipmentFrom,
                           long actor, String reason) throws SQLException {
-        // Claim both source states before inventory effects. Entire operation rolls back on any SKU conflict.
+        // Đổi trạng thái trước, trừ kho sau. Một SKU lỗi thì hoàn tác toàn bộ.
         // Đánh dấu vận đơn đã xuất khi trạng thái cũ vẫn là PENDING.
         changeShipment(c, shipment.id(), shipmentFrom, ShipmentStatus.SHIPPED);
         // Đồng thời chuyển đơn từ PROCESSING sang SHIPPED.
         try {
+            // Model đơn chỉ cho sang SHIPPED khi đang PROCESSING.
             order.markShipped();
         } catch (IllegalStateException e) {
             throw new ConflictException("Chỉ xuất kho khi đơn đang chuẩn bị");
         }
+        // Ghi xuống database với điều kiện trạng thái cũ để chống hai người cùng sửa.
         if (!orders.transition(c, order.id(), OrderStatus.PROCESSING, OrderStatus.SHIPPED))
             // Nếu không cập nhật được đúng một đơn, hủy cả giao dịch.
             throw new ConflictException("Đơn vừa được người khác cập nhật, hãy tải lại");
@@ -139,28 +145,31 @@ public final class ShipmentService {
         }
         // Lưu mốc xuất hàng cùng nhân viên và lý do.
         history.append(c, order.id(), OrderStatus.PROCESSING, OrderStatus.SHIPPED, actor, CommonValidation.reason(reason, "Cập nhật vận đơn"));
+        // Thư nằm cùng giao dịch: xuất kho bị hoàn tác thì thư cũng không tồn tại.
         emails.enqueue(c, order.id(), OrderStatus.SHIPPED);
     }
 
     // Xác nhận người mua đã nhận hàng.
     private void deliver(Connection c, Shipment shipment, Order order, ShipmentStatus shipmentFrom,
                          long actor, String reason) throws SQLException {
+        // Chỉ xác nhận giao khi hàng đã xuất kho (SHIPPED) hoặc đang đi đường (IN_TRANSIT).
         if (shipmentFrom != ShipmentStatus.SHIPPED && shipmentFrom != ShipmentStatus.IN_TRANSIT)
             throw new ConflictException("Chỉ xác nhận giao khi vận đơn đã xuất kho");
         // Đổi vận đơn sang DELIVERED và để DAO ghi giờ giao.
         changeShipment(c, shipment.id(), shipmentFrom, ShipmentStatus.DELIVERED);
-        // Chỉ đổi đơn nếu trong DB vẫn là SHIPPED.
         try {
+            // Model đơn chỉ cho sang DELIVERED khi đang SHIPPED.
             order.markDelivered();
         } catch (IllegalStateException e) {
             throw new ConflictException("Chỉ xác nhận giao khi đơn đã gửi hàng");
         }
+        // Chỉ đổi đơn nếu trong database vẫn là SHIPPED.
         if (!orders.transition(c, order.id(), OrderStatus.SHIPPED, OrderStatus.DELIVERED))
             // Nếu không cập nhật được đúng một đơn, hủy cả giao dịch.
             throw new ConflictException("Đơn vừa được người khác cập nhật, hãy tải lại");
         // Lưu lịch sử giao hàng. Tiền COD vẫn cần được nhân viên đối soát.
         history.append(c, order.id(), OrderStatus.SHIPPED, OrderStatus.DELIVERED, actor, CommonValidation.reason(reason, "Cập nhật vận đơn"));
-        // Payment state is intentionally not touched by shipment lifecycle.
+        // Cố ý không đụng tới trạng thái thanh toán trong luồng vận chuyển.
     }
 
     // Tìm và khóa đơn liên quan tới vận đơn.
@@ -182,12 +191,15 @@ public final class ShipmentService {
 
     // Vận đơn cùng danh sách hàng cần đóng gói. Không kèm giá và thông tin khách.
     public ShipmentDetail get(long id) {
+        // Đọc vận đơn và các dòng hàng trong cùng một giao dịch.
         return transactions.inTransaction(c -> {
             Shipment shipment = shipments.findById(c, id);
             if (shipment == null) throw new NotFoundException("Không tìm thấy vận đơn");
+            // Trả kèm danh sách hàng để nhân viên kho biết phải đóng gói gì.
             return new ShipmentDetail(shipment, items.findByOrder(c, shipment.orderId()));
         });
     }
+    // record gói vận đơn và hàng. Hai getter bên dưới để JSP đọc bằng EL.
     public record ShipmentDetail(Shipment shipment, List<OrderItem> items) {
         public Shipment getShipment() { return shipment; }
         public List<OrderItem> getItems() { return items; }
@@ -195,8 +207,10 @@ public final class ShipmentService {
 
     // Một trang vận đơn cho màn hình quản trị.
     public com.fashionstore.dto.PageResult<Shipment> search(ShipmentStatus status, String keyword, int page, int size) {
+        // Kiểm tra số trang và độ dài từ khóa trước khi truy vấn.
         CatalogValidation.offset(page, size);
         CatalogValidation.optional(keyword, 100, "Từ khóa");
+        // Lọc theo trạng thái và từ khóa, database phân trang.
         return transactions.inTransaction(c -> shipments.search(c, status, keyword, page, size));
     }
 }

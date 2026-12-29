@@ -20,6 +20,7 @@ public final class OrderEmailTemplate {
             case PAID -> "MỘC đã nhận được thanh toán qua VNPay cho đơn hàng của bạn. Chúng tôi sẽ xác nhận và chuẩn bị sản phẩm.";
             case CONFIRMED -> "Đơn hàng của bạn đã được xác nhận. MỘC đang chuẩn bị sản phẩm để sớm gửi đến bạn.";
             case SHIPPED -> "Đơn hàng của bạn đã được xuất kho. Bạn có thể sử dụng mã vận đơn bên dưới để theo dõi quá trình giao hàng.";
+            case CANCELLED -> "Đơn hàng của bạn đã được hủy. Nếu bạn đã thanh toán qua VNPay, cửa hàng sẽ hoàn lại tiền cho bạn.";
         };
 
         String shipping = mail.eventType() == EmailEvent.SHIPPED
@@ -76,6 +77,7 @@ public final class OrderEmailTemplate {
             case PAID -> "Đã thanh toán thành công";
             case CONFIRMED -> "Đơn hàng đã được xác nhận";
             case SHIPPED -> "Đơn hàng đã xuất kho";
+            case CANCELLED -> "Đơn hàng đã được hủy";
         };
     }
 
@@ -85,6 +87,7 @@ public final class OrderEmailTemplate {
             case PAID -> "ĐÃ THANH TOÁN";
             case CONFIRMED -> "ĐÃ XÁC NHẬN";
             case SHIPPED -> "ĐÃ XUẤT KHO";
+            case CANCELLED -> "ĐÃ HỦY";
         };
     }
 

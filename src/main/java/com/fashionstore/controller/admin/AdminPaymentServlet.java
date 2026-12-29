@@ -17,6 +17,7 @@ public final class AdminPaymentServlet extends HttpServlet {
             if(r.getParameter("orderId")!=null){
                 long id=ServletSupport.positiveLong(r,"orderId");
                 r.setAttribute("orderId",id);r.setAttribute("payment",service.get(id));
+                r.setAttribute("delivered",service.delivered(id));
             }
             render(r,w,200,null);
         }catch(BusinessException e){render(r,w,e.status(),e.getMessage());}

@@ -29,6 +29,7 @@ public final class OrderService {
     private final InventoryService inventory;
     // Cấp kết nối và quyết định commit hoặc rollback cho mỗi thao tác độc lập.
     private final TransactionManager transactions;
+    // Xếp thư vào bảng email_outbox, gửi sau bằng luồng nền.
     private final EmailOutboxDAO emails = new EmailOutboxDAO();
 
     // Nhận các DAO và dịch vụ từ nơi khởi tạo để chúng có thể dùng chung giao dịch.
@@ -71,20 +72,26 @@ public final class OrderService {
         return transactions.inTransaction(c -> {
             // true yêu cầu khóa dòng đơn để xử lý lần lượt các yêu cầu đồng thời.
             Order current = requireOrder(c, id, true);
-            // Hủy có thêm tác động tới thanh toán, vận đơn và kho nên xử lý riêng.
+            // Đọc và khóa khoản thanh toán của đơn để biết có phải VNPay chưa trả tiền.
             var payment = new PaymentDAO().findByOrder(c,id,true);
+            // Đơn VNPay chưa PAID thì chỉ cho hủy, không cho xác nhận hay chuẩn bị (tránh giao hàng khi chưa có tiền).
             if (payment != null && payment.method() == com.fashionstore.enums.PaymentMethod.VNPAY
                     && payment.status() != com.fashionstore.enums.PaymentStatus.PAID
                     && target != OrderStatus.CANCELLED)
                 throw new ConflictException("Đơn VNPay chưa được xác nhận thanh toán");
+            // Hủy đi đường riêng vì còn phải xử lý thanh toán, vận đơn và kho.
             if (target == OrderStatus.CANCELLED) return cancel(c, current, actorId, reason);
+            // Nhớ trạng thái cũ để làm điều kiện cập nhật và ghi lịch sử.
             OrderStatus from = current.status();
+            // Gọi phương thức của model: model tự kiểm tra bước chuyển có hợp lệ không.
             try {
                 switch (target) {
                     case CONFIRMED -> current.confirm();
                     case PROCESSING -> current.startProcessing();
+                    // Mọi đích khác (SHIPPED, DELIVERED) chỉ đổi qua vận đơn, không đổi ở đây.
                     default -> throw new ConflictException("Đơn không chuyển được sang trạng thái này");
                 }
+            // Đổi lỗi của model thành lỗi 409 để giao diện hiểu.
             } catch (IllegalStateException e) {
                 throw new ConflictException("Đơn không chuyển được sang trạng thái này");
             }
@@ -98,16 +105,61 @@ public final class OrderService {
     }
 
     // Hàm nội bộ tiếp tục dùng kết nối c và đơn đã khóa ở transition.
+    // Hủy các đơn VNPay quá hạn trả tiền để nhả hàng. Trả về số đơn đã hủy.
+    public int cancelExpiredVnPay(java.time.Duration age) {
+        var cutoff = java.time.OffsetDateTime.now().minus(age);
+        int cancelled = 0;
+        for (long id : transactions.inTransaction(c -> orders.findUnpaidVnPay(c, cutoff, 50))) {
+            // Mỗi đơn một giao dịch: một đơn lỗi không kéo theo đơn khác.
+            boolean done = transactions.inTransaction(c -> {
+                // Khóa rồi kiểm tra lại, vì tiền có thể vừa về sau lúc liệt kê.
+                Order current = requireOrder(c, id, true);
+                var payment = new PaymentDAO().findByOrder(c, id, true);
+                if (current.status() != OrderStatus.PENDING || payment == null
+                        || payment.status() != com.fashionstore.enums.PaymentStatus.PENDING) return false;
+                cancel(c, current, null, "Quá hạn thanh toán VNPay");
+                return true;
+            });
+            if (done) cancelled++;
+        }
+        return cancelled;
+    }
+
+    // customerId lấy từ phiên đăng nhập, không lấy từ form.
+    public List<Order> listForCustomer(long customerId) {
+        return transactions.inTransaction(c -> orders.findByCustomer(c, customerId, 100));
+    }
+
+    // Khách tự hủy đơn của mình trước khi hàng xuất kho.
+    public void cancelByCustomer(long orderId, long customerId, String reason) {
+        // Ghi rõ trong lịch sử là khách hủy, kèm lý do nếu có.
+        String note = CommonValidation.reason(reason, "");
+        String history = note.isEmpty() ? "Khách hủy đơn" : "Khách hủy đơn: " + note;
+        transactions.inTransaction(c -> {
+            // Khóa đơn để không chạy chồng với thao tác xuất kho của nhân viên.
+            Order current = requireOrder(c, orderId, true);
+            // Đơn của người khác trả lời như không tồn tại.
+            if (current.customerId() != customerId) throw new NotFoundException("Không tìm thấy đơn hàng");
+            // Dùng chung luồng hủy: kiểm tra vận đơn, thanh toán, nhả hàng, ghi lịch sử. actor null vì không phải nhân viên.
+            return cancel(c, current, null, history.length() > 500 ? history.substring(0, 500) : history);
+        });
+    }
+
     Order cancel(Connection c, Order current, Long actorId, String reason) throws SQLException {
         // Tìm vận đơn dựa trên ID đơn hàng.
         Shipment shipment = shipments.findByOrder(c, current.id());
         // Đơn chưa tạo vận đơn thì để trạng thái vận chuyển là null.
         ShipmentStatus shipmentStatus = shipment == null ? null : shipment.status();
+        // Chỉ hủy được khi chưa có vận đơn, hoặc vận đơn còn chờ xuất kho (hay đã hủy).
         if (shipmentStatus != null && shipmentStatus != ShipmentStatus.PENDING
                 && shipmentStatus != ShipmentStatus.CANCELLED)
+            // Hàng đã rời kho thì không hủy được nữa.
             throw new ConflictException("Đơn không còn hủy được");
+        // Nhớ trạng thái cũ trước khi đổi.
         OrderStatus from = current.status();
+        // Không nhập lý do thì dùng câu mặc định.
         String cancellationReason = CommonValidation.reason(reason, "Nhân viên cập nhật");
+        // Model đơn kiểm tra trạng thái hiện tại có cho hủy không.
         try {
             current.cancel(cancellationReason);
         } catch (IllegalStateException e) {
@@ -115,12 +167,16 @@ public final class OrderService {
         }
         // Hủy khoản đang chờ thu trong cùng giao dịch trước khi trả tồn.
         new PaymentService(transactions).cancelPending(c, current.id());
-        // Claim source states before stock effects; rollback restores all changes if any release fails.
+        // Đổi trạng thái đơn trước khi nhả hàng. Nhả hàng lỗi thì rollback khôi phục tất cả.
         // Ghi CANCELLED cho đơn và thêm lịch sử tương ứng.
         change(c, current.id(), from, OrderStatus.CANCELLED, actorId, cancellationReason);
+        // Thư báo hủy nằm cùng giao dịch: hủy bị hoàn tác thì thư cũng không tồn tại.
+        emails.enqueue(c, current.id(), OrderStatus.CANCELLED);
         // Nếu đã tạo vận đơn nhưng chưa xuất, phải hủy cả vận đơn đó.
         if (shipmentStatus == ShipmentStatus.PENDING) {
+            // Đổi trạng thái vận đơn trên đối tượng trước, rồi ghi xuống database.
             shipment.changeStatus(ShipmentStatus.CANCELLED);
+            // Cập nhật có điều kiện trạng thái cũ là PENDING, không khớp nghĩa là người khác vừa đổi.
             if (!shipments.transition(c, shipment.id(), ShipmentStatus.PENDING, ShipmentStatus.CANCELLED))
                 throw new ConflictException("Vận đơn vừa được người khác cập nhật, hãy tải lại");
         }
@@ -171,7 +227,7 @@ public final class OrderService {
         // Không lưu đơn có số tiền phải trả âm.
         if (total.signum() < 0) throw new ValidationException("Tổng tiền không được âm");
         try {
-            // Aggregate first, then reserve in stable SKU order to reduce multi-SKU deadlock risk.
+            // Gộp dòng rồi giữ hàng theo thứ tự SKU cố định để giảm nguy cơ hai giao dịch khóa chéo nhau.
             // Giữ từng SKU trước khi ghi đơn. Một SKU thiếu sẽ làm rollback toàn bộ.
             for (CanonicalLine line : lines) inventory.reserve(c, line.variantId(), line.quantity());
             // ID 0 tạm chờ DB cấp khóa, mã hiển thị dùng UUID, paymentId chưa có.
@@ -306,6 +362,7 @@ public final class OrderService {
     // Dòng hàng chuẩn chứa cả mô tả, giá và số lượng đã xác minh.
     public record CanonicalLine(long variantId, String sku, String productName, String color,
                                 String size, BigDecimal unitPrice, int quantity) {
+        // Các getter để JSP và EL (${line.sku}) đọc được dữ liệu của record.
         public String getSku() { return sku; }
         public String getProductName() { return productName; }
         public String getColor() { return color; }
@@ -324,9 +381,12 @@ public final class OrderService {
     }
 
     // Một trang đơn cho màn hình quản trị.
+    // filter gồm trạng thái, từ khóa, việc cần làm. page bắt đầu từ 1, size là số dòng mỗi trang.
     public com.fashionstore.dto.PageResult<Order> search(com.fashionstore.dto.OrderFilter filter, int page, int size) {
+        // Kiểm tra số trang, số dòng và độ dài từ khóa trước khi truy vấn.
         CatalogValidation.offset(page, size);
         CatalogValidation.optional(filter.keyword(), 100, "Từ khóa");
+        // Database lọc và phân trang, không tải hết đơn về rồi lọc trong Java.
         return transactions.inTransaction(c -> orders.search(c, filter, page, size));
     }
 }

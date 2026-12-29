@@ -4,6 +4,7 @@
   <c:choose>
     <c:when test="${isCustomer}">
       <a href="<c:url value='/customer/cart'/>">Giỏ hàng</a>
+      <a href="<c:url value='/customer/orders'/>">Đơn của tôi</a>
       <a href="<c:url value='/customer/profile'/>">Tài khoản</a>
     </c:when>
     <c:when test="${isStaff}"><a href="<c:url value='/api/admin/home'/>">Quản trị</a></c:when>

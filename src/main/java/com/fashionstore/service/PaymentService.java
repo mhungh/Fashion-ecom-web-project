@@ -52,6 +52,8 @@ public final class PaymentService {
     public void cancelPending(Connection c,long orderId)throws SQLException{
         Payment payment=payments.findByOrder(c,orderId,true);
         if(payment==null||payment.status()==PaymentStatus.CANCELLED)return; // old orders may lack primary payment
+        // VNPay đã thu tiền: giữ PAID để đơn hủy nằm trong danh sách chờ hoàn tiền.
+        if(payment.method()==com.fashionstore.enums.PaymentMethod.VNPAY&&payment.status()==PaymentStatus.PAID)return;
         if(!payments.transition(c,payment.id(),PaymentStatus.PENDING,PaymentStatus.CANCELLED))
             throw new ConflictException("Đơn đã thanh toán, cần hoàn tiền hoặc đối soát trước");
     }
@@ -63,4 +65,10 @@ public final class PaymentService {
         var filter=new com.fashionstore.dto.OrderFilter(null,keyword,com.fashionstore.dto.OrderFilter.Todo.COD_UNPAID);
         return tx.inTransaction(c->orders.search(c,filter,page,size));
     }
+
+    // Đơn đã giao thì mới được ghi nhận tiền COD.
+    public boolean delivered(long orderId){return tx.inTransaction(c->{
+        Order order=orders.findById(c,orderId);
+        return order!=null&&order.status()==OrderStatus.DELIVERED;
+    });}
 }

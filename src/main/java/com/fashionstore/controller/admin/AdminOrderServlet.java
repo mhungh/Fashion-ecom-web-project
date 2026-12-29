@@ -27,10 +27,10 @@ public final class AdminOrderServlet extends HttpServlet {
     @Override protected void doGet(HttpServletRequest req, HttpServletResponse resp) throws IOException {
         // Yêu cầu có nhân viên đã được filter xác minh.
         AdminApiSupport.actor(req);
-        // Có id thì trả chi tiết đơn đó, không có thì trả các đơn gần đây theo limit.
+        // Có id thì trả chi tiết đơn đó.
         Long id = CatalogHttp.optionalId(req, "id");
         if (id != null) AdminApiSupport.json(resp, service.get(id));
-        // Có page thì tìm kiếm và phân trang, không có thì giữ cách trả mảng như trước.
+        // Không có id: có page thì tìm kiếm và phân trang, không thì trả mảng đơn gần đây theo limit.
         else if (req.getParameter("page") != null) AdminApiSupport.json(resp, service.search(new OrderFilter(
                 AdminApiSupport.option(req, "status", OrderStatus.class), req.getParameter("q"),
                 AdminApiSupport.option(req, "todo", OrderFilter.Todo.class)), CatalogHttp.integer(req, "page", 1), 20));

@@ -15,6 +15,8 @@ public final class AppContextListener implements ServletContextListener {
     public static final String TRANSACTION_MANAGER_KEY = "transactionManager";
     private static final String EMAIL_WORKER_KEY = "emailWorker";
 
+    private static final String EXPIRY_WORKER_KEY = "orderExpiryWorker";
+
     @Override public void contextInitialized(ServletContextEvent event) {
         // Đọc cấu hình thư trước, sai cấu hình thì dừng sớm.
         var mail = MailConfig.fromEnvironment(System.getenv());
@@ -42,6 +44,8 @@ public final class AppContextListener implements ServletContextListener {
         context.setAttribute(TRANSACTION_MANAGER_KEY, tx);
         context.setAttribute(CartServlet.CATALOG_ACCESS_KEY, new CatalogService(tx));
         // Luồng nền gửi thư đã xếp trong outbox, chỉ chạy khi MAIL_ENABLED=true.
+        // Tác vụ nền nhả hàng của đơn VNPay bỏ dở.
+        context.setAttribute(EXPIRY_WORKER_KEY, new OrderExpiryWorker(com.fashionstore.service.StaffServices.orders(tx)));
         if (mail.isPresent()) {
             MailUtil sender = new MailUtil(mail.get());
             context.setAttribute(EMAIL_WORKER_KEY, new EmailWorker(new EmailNotificationService(tx, sender::sendMail)));
@@ -53,8 +57,8 @@ public final class AppContextListener implements ServletContextListener {
         String sql = "SELECT pg_get_constraintdef(oid) FROM pg_constraint "
                 + "WHERE conrelid='email_outbox'::regclass AND conname='email_outbox_event_type_check'";
         try (var statement = c.prepareStatement(sql); var rs = statement.executeQuery()) {
-            if (!rs.next() || !rs.getString(1).contains("PAID"))
-                throw new IllegalStateException("Chưa chạy migration V013");
+            if (!rs.next() || !rs.getString(1).contains("CANCELLED"))
+                throw new IllegalStateException("Chưa chạy migration V013 và V014");
         }
     }
 
@@ -68,6 +72,8 @@ public final class AppContextListener implements ServletContextListener {
 
     @Override public void contextDestroyed(ServletContextEvent event) {
         stopEmailWorker(event);
+        if (event.getServletContext().getAttribute(EXPIRY_WORKER_KEY) instanceof OrderExpiryWorker expiry) expiry.close();
+        event.getServletContext().removeAttribute(EXPIRY_WORKER_KEY);
         // Tomcat đóng DataSource khi dừng ứng dụng.
         event.getServletContext().removeAttribute(CartServlet.CATALOG_ACCESS_KEY);
         event.getServletContext().removeAttribute(TRANSACTION_MANAGER_KEY);
