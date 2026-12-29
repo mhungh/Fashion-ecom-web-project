@@ -16,6 +16,11 @@ public final class AttemptLimiter {
         if(limit<1||capacity<1||duration.isZero()||duration.isNegative())throw new IllegalArgumentException();
         this.limit=limit;this.capacity=capacity;this.duration=duration.toNanos();this.clock=clock;
     }
+    // Trả lại một lượt, dùng khi đăng nhập thành công để chỉ lần sai mới bị đếm.
+    public synchronized void release(String key){
+        Window w=windows.get(key);
+        if(w!=null&&w.count()>0)windows.put(key,new Window(w.started(),w.count()-1));
+    }
     public synchronized boolean allow(String key){
         if(key==null||key.length()>128)return false;
         long now=clock.getAsLong();

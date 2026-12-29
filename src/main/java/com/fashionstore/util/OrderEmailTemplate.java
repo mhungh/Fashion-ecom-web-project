@@ -1,6 +1,6 @@
 package com.fashionstore.util;
 
-import com.fashionstore.enums.OrderStatus;
+import com.fashionstore.enums.EmailEvent;
 import com.fashionstore.model.EmailNotification;
 import java.math.BigDecimal;
 import java.net.URI;
@@ -17,12 +17,13 @@ public final class OrderEmailTemplate {
     public static String render(EmailNotification mail) {
         String description = switch (mail.eventType()) {
             case PENDING -> "Cảm ơn bạn đã lựa chọn MỘC. Chúng tôi đã tiếp nhận đơn hàng và sẽ kiểm tra thông tin trước khi xác nhận.";
+            case PAID -> "MỘC đã nhận được thanh toán qua VNPay cho đơn hàng của bạn. Chúng tôi sẽ xác nhận và chuẩn bị sản phẩm.";
             case CONFIRMED -> "Đơn hàng của bạn đã được xác nhận. MỘC đang chuẩn bị sản phẩm để sớm gửi đến bạn.";
             case SHIPPED -> "Đơn hàng của bạn đã được xuất kho. Bạn có thể sử dụng mã vận đơn bên dưới để theo dõi quá trình giao hàng.";
-            default -> throw new IllegalArgumentException("Unsupported email event");
+            case CANCELLED -> "Đơn hàng của bạn đã được hủy. Nếu bạn đã thanh toán qua VNPay, cửa hàng sẽ hoàn lại tiền cho bạn.";
         };
 
-        String shipping = mail.eventType() == OrderStatus.SHIPPED
+        String shipping = mail.eventType() == EmailEvent.SHIPPED
                 ? shippingDetails(mail) : "";
 
         return """
@@ -70,21 +71,23 @@ public final class OrderEmailTemplate {
                 escape(mail.orderNumber()), itemRows(mail), money(mail.orderTotal()), shipping);
     }
 
-    private static String eventTitle(OrderStatus status) {
+    private static String eventTitle(EmailEvent status) {
         return switch (status) {
             case PENDING -> "Đã tiếp nhận đơn hàng";
+            case PAID -> "Đã thanh toán thành công";
             case CONFIRMED -> "Đơn hàng đã được xác nhận";
             case SHIPPED -> "Đơn hàng đã xuất kho";
-            default -> throw new IllegalArgumentException("Unsupported email event");
+            case CANCELLED -> "Đơn hàng đã được hủy";
         };
     }
 
-    private static String statusLabel(OrderStatus status) {
+    private static String statusLabel(EmailEvent status) {
         return switch (status) {
             case PENDING -> "CHỜ XÁC NHẬN";
+            case PAID -> "ĐÃ THANH TOÁN";
             case CONFIRMED -> "ĐÃ XÁC NHẬN";
             case SHIPPED -> "ĐÃ XUẤT KHO";
-            default -> throw new IllegalArgumentException("Unsupported email event");
+            case CANCELLED -> "ĐÃ HỦY";
         };
     }
 

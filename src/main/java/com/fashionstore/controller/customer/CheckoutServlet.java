@@ -33,11 +33,12 @@ public final class CheckoutServlet extends HttpServlet {
             String method = r.getParameter("method");
             if (!"COD".equals(method) && !("VNPAY".equals(method) && gateway.enabled()))
                 throw new IllegalArgumentException("Phương thức thanh toán chưa được bật");
-            r.setAttribute("paymentMethod",method);
+
             if("preview".equals(action)){
                 var draft=read(r,null);
                 var review=service.preview(customer,draft);
                 r.setAttribute("review",review);
+                r.setAttribute("paymentMethod",draft.method());
                 r.setAttribute("requestKey",UUID.randomUUID().toString());
                 r.setAttribute("csrfToken",AuthServletSupport.getCsrfToken(r));
                 r.getRequestDispatcher("/WEB-INF/views/customer/checkout-review.jsp").forward(r,w);
@@ -67,7 +68,7 @@ public final class CheckoutServlet extends HttpServlet {
     }
     private void form(HttpServletRequest r,HttpServletResponse w,long customer,int status,String error)throws IOException,ServletException{
         w.setStatus(status);
-        r.setAttribute("vnPayEnabled",gateway.enabled());
+        r.setAttribute("paymentMethods", gateway.enabled() ? PaymentMethod.values() : new PaymentMethod[]{PaymentMethod.COD});
         r.setAttribute("form",service.form(customer));
         r.setAttribute("csrfToken",AuthServletSupport.getCsrfToken(r));
         r.setAttribute("error",error);

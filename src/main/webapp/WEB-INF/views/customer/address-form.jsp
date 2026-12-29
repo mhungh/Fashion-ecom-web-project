@@ -10,9 +10,16 @@
 <input type="hidden" name="view" value="1"><input type="hidden" name="csrfToken" value="<c:out value='${csrfToken}'/>">
 <input type="hidden" name="action" value="${address.id gt 0 ? 'update' : 'add'}"><input type="hidden" name="id" value="${address.id}">
 <label>Số nhà, đường<input name="street" maxlength="255" required autocomplete="street-address" value="<c:out value='${address.street}'/>"></label>
-<label>Phường / xã<input name="ward" maxlength="100" required value="<c:out value='${address.ward}'/>"></label>
-<label>Quận / huyện (không bắt buộc)<input name="district" maxlength="100" value="<c:out value='${address.district}'/>"></label>
-<label>Tỉnh / thành phố<input name="city" maxlength="100" required autocomplete="address-level1" value="<c:out value='${address.city}'/>"></label>
+<%-- Địa chỉ cũ nhập tay không khớp danh mục thì nhắc khách chọn lại. --%>
+<c:if test="${address.id gt 0 and not empty address.ward}"><p class="help">Địa chỉ đang lưu: <c:out value="${address.ward}"/>, <c:if test="${not empty address.district}"><c:out value="${address.district}"/>, </c:if><c:out value="${address.city}"/></p></c:if>
+<label>Tỉnh / thành phố<select id="city" name="city" required data-units="<c:url value='/assets/data/vn-units.json'/>">
+<option value="">Chọn tỉnh / thành phố</option>
+<c:forEach items="${provinces}" var="p"><option value="<c:out value='${p}'/>" <c:if test="${p eq address.city}">selected</c:if>><c:out value="${p}"/></option></c:forEach>
+</select></label>
+<label>Phường / xã<select id="ward" name="ward" required>
+<option value="">Chọn phường / xã</option>
+<c:forEach items="${wards}" var="w"><option value="<c:out value='${w}'/>" <c:if test="${w eq address.ward}">selected</c:if>><c:out value="${w}"/></option></c:forEach>
+</select></label>
 <label class="check-label"><input type="checkbox" name="isDefault" value="true" <c:if test="${address['default']}">checked</c:if>> Đặt làm mặc định</label>
 <div class="row-actions"><button type="submit">Lưu địa chỉ</button><a class="secondary" href="<c:url value='/customer/address'/>">Hủy</a></div>
-</form></section></main></body></html>
+</form></section></main><script defer src="<c:url value='/assets/js/address-form.js'/>"></script></body></html>

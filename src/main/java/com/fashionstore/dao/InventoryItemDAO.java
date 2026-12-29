@@ -12,6 +12,7 @@ import java.util.List;
 public final class InventoryItemDAO {
     // Tái sử dụng cùng danh sách cột cho các truy vấn đọc.
     private static final String COLUMNS =
+            // Lấy đủ khóa, mã SKU, hai số lượng và mốc cập nhật để dựng dòng tồn.
             "id, inventory_id, variant_id, sku, on_hand, reserved, updated_at";
 
     // Đọc mọi SKU để lập bảng tồn kho cho nhân viên.
@@ -55,8 +56,8 @@ public final class InventoryItemDAO {
         }
     }
 
-    // Lock in the same order as product administration: parent, then variant.
-    // A disabled variant cannot receive new reservations; existing reservations may still release/deduct.
+    // Khóa theo cùng thứ tự với phần quản trị sản phẩm: sản phẩm cha trước, biến thể sau.
+    // Biến thể đã tắt thì không được giữ hàng mới.
     // Kiểm tra sản phẩm và biến thể còn bán ngay trước khi giữ hàng.
     private boolean lockSellable(Connection c,long variantId) throws SQLException {
         // Chuẩn bị câu SQL. Khi ra khỏi khối, Java tự đóng PreparedStatement.
@@ -129,6 +130,7 @@ public final class InventoryItemDAO {
 
     // Phiên bản rút gọn cho câu UPDATE có ba tham số.
     private boolean update(Connection c, String sql, int quantity, long variantId, int condition)
+            // Chuyển lỗi JDBC cho bên gọi đang quản lý giao dịch.
             throws SQLException {
         // Truyền cách điền tham số qua lambda cho hàm chung bên dưới.
         return update(c, sql, ps -> {
@@ -163,11 +165,17 @@ public final class InventoryItemDAO {
 
     // Mô tả ngắn của từng biến thể, ví dụ "Sơ mi cổ trụ · Be · L".
     public java.util.Map<Long, String> labels(Connection c) throws SQLException {
+        // Chuẩn bị truy vấn nhãn hiển thị của các biến thể.
         try (PreparedStatement ps = c.prepareStatement(
+                // Nối biến thể với sản phẩm để ghép tên, màu và cỡ thành nhãn dễ đọc.
                 "SELECT v.id, concat_ws(' · ', p.name, v.color, v.size) FROM product_variants v JOIN products p ON p.id=v.product_id");
+             // Chạy truy vấn và tự đóng kết quả sau khi tạo bảng tra.
              ResultSet rs = ps.executeQuery()) {
+            // Tạo bảng tra nhãn bằng ID biến thể để JSP lấy đúng tên.
             java.util.Map<Long, String> result = new java.util.HashMap<>();
+            // Dùng cột đầu làm khóa và cột thứ hai làm nhãn cho từng biến thể.
             while (rs.next()) result.put(rs.getLong(1), rs.getString(2));
+            // Trả bảng tra đã nạp, có thể rỗng nếu chưa có biến thể.
             return result;
         }
     }

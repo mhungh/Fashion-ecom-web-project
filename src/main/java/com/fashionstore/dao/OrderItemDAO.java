@@ -24,6 +24,7 @@ public final class OrderItemDAO {
             // Ghi đơn giá và số lượng đã kiểm tra.
             ps.setBigDecimal(7, item.unitPrice()); ps.setInt(8, item.quantity());
             // Ghi thành tiền được tính từ đơn giá và số lượng đã chốt.
+            // Thành tiền được lưu cùng đơn giá và số lượng để đối chiếu dữ liệu lúc mua.
             ps.setBigDecimal(9, item.lineTotal());
             // Nếu không ghi đúng một dòng thì ném lỗi để hoàn tác đơn.
             if (ps.executeUpdate() != 1) throw new SQLException("Order item insert affected unexpected rows");

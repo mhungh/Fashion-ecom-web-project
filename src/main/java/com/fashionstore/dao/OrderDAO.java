@@ -22,6 +22,7 @@ public final class OrderDAO {
     public long insert(Connection c, Order order) throws SQLException {
         // Liệt kê cột đích theo đúng thứ tự gắn tham số bên dưới.
         String sql = "INSERT INTO orders(order_number,customer_id,payment_id,status,subtotal,discount," +
+                // Bổ sung phí giao, tổng tiền và thông tin nhận hàng vào danh sách cột ghi.
                 "shipping_fee,total,recipient_name,recipient_phone,shipping_address) " +
                 // PostgreSQL trả lại ID mới ngay trong câu lệnh có 11 tham số.
                 "VALUES(?,?,?,?,?,?,?,?,?,?,?) RETURNING id";
@@ -60,7 +61,7 @@ public final class OrderDAO {
     private Order find(Connection c, long id, boolean lock) throws SQLException {
         // FOR UPDATE khiến giao dịch khác muốn sửa cùng dòng phải đợi.
         String sql = "SELECT " + COLUMNS + " FROM orders WHERE id=?" + (lock ? " FOR UPDATE" : "");
-        // PostgreSQL row lock serializes cancellation, shipment creation and dispatch.
+        // Khóa dòng của PostgreSQL bắt việc hủy đơn, tạo vận đơn và xuất hàng chạy lần lượt.
         // Chuẩn bị câu SQL. Khi ra khỏi khối, Java tự đóng PreparedStatement.
         try (PreparedStatement ps = c.prepareStatement(sql)) {
             // Gắn ID đơn vào điều kiện WHERE.
@@ -125,28 +126,80 @@ public final class OrderDAO {
 
     // Tìm đơn cho trang quản trị, trả một trang kèm tổng số đơn khớp.
     public com.fashionstore.dto.PageResult<Order> search(Connection c, com.fashionstore.dto.OrderFilter filter,
+                                                         // Nhận trang yêu cầu và số đơn tối đa trên mỗi trang.
                                                          int page, int size) throws SQLException {
+        // Gom điều kiện lọc và giá trị tham số cho cả truy vấn đếm và truy vấn đọc.
         SearchSql sql = new SearchSql();
+        // Khi chọn trạng thái, chỉ giữ các đơn có cùng mã trạng thái.
         if (filter.status() != null) sql.and("status=?", filter.status().name());
+        // Bỏ khoảng trắng ở hai đầu; thiếu từ khóa thì dùng chuỗi rỗng.
         String word = filter.keyword() == null ? "" : filter.keyword().strip();
+        // Thử đọc từ khóa như một ID để chọn cách tìm phù hợp.
         Long id = SearchSql.asId(word);
+        // Với từ khóa dạng ID, tìm đúng khóa đơn hoặc chuỗi có trong số điện thoại.
         if (id != null) sql.and("id=? OR strpos(recipient_phone,?)>0", id, word);
+        // Chỉ tìm theo chữ khi còn từ khóa sau bước chuẩn hóa.
         else if (!word.isEmpty())
+            // Tìm chuỗi con trong mã đơn, tên hoặc điện thoại, bỏ qua hoa thường.
             sql.and("strpos(lower(concat_ws(' ',order_number,recipient_name,recipient_phone)),lower(?))>0", word);
+        // Áp dụng thêm điều kiện nghiệp vụ khi nhân viên chọn việc đang chờ.
         if (filter.todo() != null) switch (filter.todo()) {
+            // Lọc đơn đang chuẩn bị mà chưa có bất kỳ vận đơn nào.
             case NO_SHIPMENT -> sql.and("status='PROCESSING' AND NOT EXISTS (SELECT 1 FROM shipments s WHERE s.order_id=orders.id)");
+            // Lọc đơn đã giao và yêu cầu có khoản thanh toán chính phù hợp.
             case COD_UNPAID -> sql.and("status='DELIVERED' AND EXISTS (SELECT 1 FROM payments p "
+                    // Khoản chính phải là COD còn chờ thu mới xuất hiện trong danh sách này.
                     + "WHERE p.id=orders.payment_id AND p.method='COD' AND p.status='PENDING')");
         }
+        // Đếm tất cả đơn khớp bộ lọc trước khi cắt trang.
         long total = sql.count(c, "orders");
+        // Đưa số trang yêu cầu về phạm vi còn dữ liệu.
         int current = com.fashionstore.dto.PageResult.clamp(page, total, size);
+        // Dùng lại cùng điều kiện lọc để số dòng khớp với kết quả đếm.
         try (PreparedStatement ps = c.prepareStatement("SELECT " + COLUMNS + " FROM orders" + sql.where()
+                // Lấy đơn mới trước, dùng ID để ổn định thứ tự rồi cắt trang.
                 + " ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?")) {
+            // Gắn tham số lọc, kích thước trang và số dòng cần bỏ qua.
             sql.bind(ps, size, (long) (current - 1) * size);
+            // Thực thi truy vấn phân trang và tự đóng tập kết quả.
+            try (ResultSet rs = ps.executeQuery()) {
+                // Tạo danh sách chứa các đơn của riêng trang hiện tại.
+                List<Order> result = new ArrayList<>();
+                // Chuyển từng dòng sang Order theo đúng thứ tự truy vấn.
+                while (rs.next()) result.add(map(rs));
+                // Trả cả dữ liệu và tổng số để giao diện dựng điều hướng trang.
+                return new com.fashionstore.dto.PageResult<>(result, total, current, size);
+            }
+        }
+    }
+
+    // Đơn của một khách, mới nhất trước.
+    public List<Order> findByCustomer(Connection c, long customerId, int limit) throws SQLException {
+        // Lọc theo customer_id nên khách không thấy đơn của người khác.
+        try (PreparedStatement ps = c.prepareStatement(
+                "SELECT " + COLUMNS + " FROM orders WHERE customer_id=? ORDER BY created_at DESC, id DESC LIMIT ?")) {
+            // Gắn mã khách và số đơn tối đa.
+            ps.setLong(1, customerId); ps.setInt(2, limit);
+            // Đổi từng dòng thành đối tượng Order.
             try (ResultSet rs = ps.executeQuery()) {
                 List<Order> result = new ArrayList<>();
                 while (rs.next()) result.add(map(rs));
-                return new com.fashionstore.dto.PageResult<>(result, total, current, size);
+                return result;
+            }
+        }
+    }
+
+    // Đơn VNPay còn chờ trả tiền mà đã tạo trước mốc cutoff.
+    public List<Long> findUnpaidVnPay(Connection c, OffsetDateTime cutoff, int limit) throws SQLException {
+        try (PreparedStatement ps = c.prepareStatement(
+                "SELECT o.id FROM orders o JOIN payments p ON p.id=o.payment_id "
+                + "WHERE o.status='PENDING' AND p.method='VNPAY' AND p.status='PENDING' AND o.created_at < ? "
+                + "ORDER BY o.id LIMIT ?")) {
+            ps.setObject(1, cutoff); ps.setInt(2, limit);
+            try (ResultSet rs = ps.executeQuery()) {
+                List<Long> ids = new ArrayList<>();
+                while (rs.next()) ids.add(rs.getLong(1));
+                return ids;
             }
         }
     }

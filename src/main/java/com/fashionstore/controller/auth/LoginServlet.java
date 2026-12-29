@@ -30,6 +30,7 @@ public final class LoginServlet extends HttpServlet {
         }
         try{
             User user=auth.login(r.getParameter("email"),r.getParameter("password"));
+            limiter.release(r.getRemoteAddr());
             AuthServletSupport.establishSession(r,user);
             if(AuthServletSupport.htmlForm(r))
                 ServletSupport.redirect(r,w,user instanceof Staff?"/api/admin/home":"/store/catalog");
