@@ -1,5 +1,6 @@
 package com.fashionstore.dao;
 
+import com.fashionstore.enums.EmailEvent;
 import com.fashionstore.enums.OrderStatus;
 import com.fashionstore.model.EmailNotification;
 import java.sql.Connection;
@@ -13,7 +14,12 @@ import java.util.UUID;
 public final class EmailOutboxDAO {
     public static final int MAX_ATTEMPTS = 5;
 
-    public void enqueue(Connection c, long orderId, OrderStatus event) throws SQLException {
+    /** Thư theo trạng thái đơn: tên trạng thái trùng tên sự kiện. */
+    public void enqueue(Connection c, long orderId, OrderStatus status) throws SQLException {
+        enqueue(c, orderId, EmailEvent.valueOf(status.name()));
+    }
+
+    public void enqueue(Connection c, long orderId, EmailEvent event) throws SQLException {
         String sql = """
                 INSERT INTO email_outbox(order_id,event_type,recipient_email,order_number,
                     order_total,item_summary,carrier,tracking_number)
@@ -67,7 +73,7 @@ public final class EmailOutboxDAO {
             try (ResultSet rs = ps.executeQuery()) {
                 if (!rs.next()) return null;
                 return new EmailNotification(rs.getLong("id"), rs.getLong("order_id"),
-                        OrderStatus.valueOf(rs.getString("event_type")), rs.getString("recipient_email"),
+                        EmailEvent.valueOf(rs.getString("event_type")), rs.getString("recipient_email"),
                         rs.getString("order_number"), rs.getBigDecimal("order_total"),
                         rs.getString("item_summary"), rs.getString("carrier"),
                         rs.getString("tracking_number"), rs.getInt("attempts"), token,

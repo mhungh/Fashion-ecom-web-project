@@ -306,24 +306,34 @@ final class StaffOrderChecks {
 
     void codWaitingListEmptiesAfterCollection() {
         PaymentService payments = new PaymentService(tx);
-        long before = payments.waitingCod(1, 20).total();
+        long before = payments.waitingCod(null, 1, 20).total();
         long id = placeProcessing(1, sku(tx, 5));
         long shipment = ship(id);
         shipments.transition(shipment, ShipmentStatus.SHIPPED, staff, "Dispatch");
-        assertEquals(before, payments.waitingCod(1, 20).total());
+        assertEquals(before, payments.waitingCod(null, 1, 20).total());
         shipments.transition(shipment, ShipmentStatus.DELIVERED, staff, "Delivered");
-        assertEquals(before + 1, payments.waitingCod(1, 20).total());
-        assertEquals(id, payments.waitingCod(1, 20).rows().get(0).id());
+        assertEquals(before + 1, payments.waitingCod(null, 1, 20).total());
+        assertEquals(id, payments.waitingCod(null, 1, 20).rows().get(0).id());
         payments.recordCodCollected(id, staff);
-        assertEquals(before, payments.waitingCod(1, 20).total());
+        assertEquals(before, payments.waitingCod(null, 1, 20).total());
+        // Dashboard: khoản COD vừa thu phải vào doanh thu, đủ sáu trạng thái, tối đa 5 sản phẩm.
+        var dashboard = new com.fashionstore.service.StaffDashboardService(tx);
+        assertTrue(dashboard.revenue().today().signum() > 0);
+        assertEquals(6, dashboard.ordersByStatus().size());
+        assertTrue(dashboard.topProducts().size() <= 5);
     }
 
     void adjustmentKeepsStaffAndReason() {
         SKU sku = sku(tx, 5);
         UUID request = UUID.randomUUID();
         inventory.adjust(request, sku.variant(), 3, staff, "  Nhập hàng  ");
-        inventory.adjust(request, sku.variant(), 3, staff, "Bấm lại"); // không thêm dòng, giữ lý do đầu
-        inventory.adjust(UUID.randomUUID(), sku.variant(), -1, staff, " ");
+        inventory.adjust(request, sku.variant(), 3, staff, "Nhập hàng");
+        assertThrows(ConflictException.class, () -> inventory.adjust(request, sku.variant(), 3, staff, "Bấm lại"));
+        assertThrows(ConflictException.class, () -> inventory.adjust(request, sku.variant(), 3, null, "Nhập hàng"));
+        UUID second = UUID.randomUUID();
+        inventory.adjust(second, sku.variant(), -1, staff, " ");
+        inventory.adjust(second, sku.variant(), -1, staff, null);
+        assertThrows(ConflictException.class, () -> inventory.adjust(second, sku.variant(), -1, staff, "Xuất hàng"));
         var mine = inventory.recentAdjustments(100).stream().filter(e -> e.sku().equals(sku.code()) && e.staff() != null).toList();
         assertEquals(List.of(-1, 3), mine.stream().map(InventoryAdjustmentDAO.Entry::delta).toList());
         assertNull(mine.get(0).reason());

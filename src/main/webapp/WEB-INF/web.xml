@@ -43,6 +43,7 @@
     <filter-mapping><filter-name>errorHandling</filter-name><url-pattern>/auth/*</url-pattern></filter-mapping>
     <!-- Áp dụng cho yêu cầu của khách đã đăng nhập. -->
     <filter-mapping><filter-name>errorHandling</filter-name><url-pattern>/customer/*</url-pattern></filter-mapping>
+    <filter-mapping><filter-name>errorHandling</filter-name><url-pattern>/store/*</url-pattern></filter-mapping>
     <!-- Xác thực phiên và kiểm tra lại tài khoản trong DB. -->
     <filter>
         <filter-name>authentication</filter-name>

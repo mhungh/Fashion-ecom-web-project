@@ -16,7 +16,7 @@ class EmailProductImagesTest {
     }
 
     private static EmailNotification mail(OrderStatus status, List<EmailNotification.Item> items) {
-        return new EmailNotification(1, 5, status, "buyer@example.invalid", "ORD-IMAGE-TEST",
+        return new EmailNotification(1, 5, com.fashionstore.enums.EmailEvent.valueOf(status.name()), "buyer@example.invalid", "ORD-IMAGE-TEST",
                 new BigDecimal("1836000"), "Legacy item x 2", "Carrier", "TRACK-TEST",
                 1, UUID.randomUUID(), items);
     }

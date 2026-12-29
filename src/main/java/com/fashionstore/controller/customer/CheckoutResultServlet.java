@@ -17,6 +17,10 @@ public final class CheckoutResultServlet extends HttpServlet {
         if(customer==0){ServletSupport.text(w,401,"Authentication required");return;}
         try{
             r.setAttribute("receipt",service.receipt(customer,ServletSupport.positiveLong(r,"id")));
+            // Mã CSRF cho form hủy đơn, và thông báo sau khi chuyển trang.
+            r.setAttribute("csrfToken",AuthServletSupport.getCsrfToken(r));
+            if("1".equals(r.getParameter("cancelled")))r.setAttribute("notice","Đã hủy đơn hàng.");
+            if("1".equals(r.getParameter("failed")))r.setAttribute("error","Đơn không còn hủy được vì hàng đã xuất kho hoặc đơn đã đóng.");
         }catch(BusinessException e){
             // Đơn của khách khác cũng báo không tìm thấy, để không lộ đơn đó có tồn tại.
             ServletSupport.errorPage(r,w,e.status(),"Không tìm thấy đơn hàng.");return;

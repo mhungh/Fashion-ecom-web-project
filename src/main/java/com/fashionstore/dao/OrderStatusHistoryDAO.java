@@ -13,6 +13,7 @@ import java.util.List;
 public final class OrderStatusHistoryDAO {
     // Ghi trạng thái trước và sau cùng người thao tác, lý do.
     public void append(Connection c, long orderId, OrderStatus from, OrderStatus to,
+                       // Nhận người thực hiện và lý do để sau này giải thích được lần đổi trạng thái.
                        Long actorId, String reason) throws SQLException {
         // Chuẩn bị câu SQL. Khi ra khỏi khối, Java tự đóng PreparedStatement.
         try (PreparedStatement ps = c.prepareStatement(

@@ -61,8 +61,34 @@ class DatabaseFoundationIT {
             statement.execute("CREATE SCHEMA " + SCHEMA);
             schemaCreated = true;
         }
-        isolated = DataSourceProvider.create(app);
-        isolated.setCurrentSchema(SCHEMA);
+        isolated = new PGSimpleDataSource() {
+            @Override
+            public Connection getConnection() throws SQLException {
+                Connection c = super.getConnection();
+                try {
+                    c.setSchema(SCHEMA);
+
+                    if (!SCHEMA.equals(c.getSchema())) {
+                        throw new SQLException("Test schema isolation failed");
+                    }
+
+                    return c;
+                } catch (SQLException | RuntimeException e) {
+                    try {
+                        c.close();
+                    } catch (SQLException closeError) {
+                        e.addSuppressed(closeError);
+                    }
+                    throw e;
+                }
+            }
+        };
+
+        isolated.setUrl(app.dbUrl());
+        isolated.setUser(app.dbUsername());
+        isolated.setPassword(app.dbPassword());
+        isolated.setSslfactory(
+                "org.postgresql.ssl.DefaultJavaSSLFactory");
         tx = new TransactionManager(isolated);
         tx.inTransaction(c -> {
             // The test DataSource sets search_path on every connection; fail before any DDL if isolation fails.
@@ -84,6 +110,8 @@ class DatabaseFoundationIT {
         apply("database/migrations/V010__vnpay_sandbox.sql");
         apply("database/migrations/V011__inventory_adjustment_requests.sql");
         apply("database/migrations/V012__inventory_adjustment_audit.sql");
+        apply("database/migrations/V013__email_payment_event.sql");
+        apply("database/migrations/V014__email_cancel_event.sql");
         initialAdmin=new com.fashionstore.service.StaffService(tx).bootstrapFirstAdmin("bootstrap-"+UUID.randomUUID()+"@example.invalid",PASSWORD);
     }
 
@@ -92,7 +120,10 @@ class DatabaseFoundationIT {
     @Test void checkoutConcurrentLastStock() throws Exception { CheckoutChecks.competingBuyers(tx,true); }
     @Test void checkoutConcurrentLastCouponUse() throws Exception { CheckoutChecks.competingBuyers(tx,false); }
     @Test void onlineSuccess() throws Exception { CheckoutChecks.online(tx,initialAdmin,true); }
+    @Test void onlinePaidAfterCancel() throws Exception { CheckoutChecks.paidAfterCancel(tx,initialAdmin); }
     @Test void onlineFailure() throws Exception { CheckoutChecks.online(tx,initialAdmin,false); }
+    @Test void customerCancelRules() throws Exception { CheckoutChecks.customerCancel(tx,initialAdmin); }
+    @Test void abandonedVnPayReleasesStock() { CheckoutChecks.expiredVnPayReleasesStock(tx); }
     @Test void checkoutCollectCodOnce() { CheckoutChecks.collectCod(tx,initialAdmin); }
     @Test void emailOutboxLifecycleAndRetry() { CheckoutChecks.emailOutboxLifecycleAndRetry(tx,initialAdmin); }
     @RepeatedTest(3)

@@ -13,7 +13,13 @@ import java.util.List;
 @WebServlet("/customer/address")
 public final class AddressServlet extends HttpServlet {
     private AddressService service;
-    @Override public void init()throws ServletException{service=new AddressService(ServletSupport.transactionManager(getServletContext()));}
+    // Danh mục tỉnh/phường đọc một lần khi servlet khởi động.
+    private com.fashionstore.util.VietnamUnits units;
+    @Override public void init()throws ServletException{
+        service=new AddressService(ServletSupport.transactionManager(getServletContext()));
+        try(var in=getServletContext().getResourceAsStream("/assets/data/vn-units.json")){units=new com.fashionstore.util.VietnamUnits(in);}
+        catch(IOException e){throw new ServletException(e);}
+    }
     @Override protected void doGet(HttpServletRequest r,HttpServletResponse w)throws IOException,ServletException{
         w.setHeader("Cache-Control","no-store");
         long id=AuthServletSupport.getCustomerId(r);
@@ -36,10 +42,10 @@ public final class AddressServlet extends HttpServlet {
         if(!AuthServletSupport.validCsrf(r)){ServletSupport.text(w,403,"Invalid CSRF token");return;}
         String action=r.getParameter("action");Address address=null;
         try{
-            if("add".equals(action)){address=readAddress(r);service.addAddress(customerId,address);}
+            if("add".equals(action)){address=readAddress(r);requireKnownUnit(address);service.addAddress(customerId,address);}
             else if("update".equals(action)){
                 long id=ServletSupport.positiveLong(r,"id");
-                address=readAddress(r);address.setId(id);service.updateAddress(customerId,address);
+                address=readAddress(r);address.setId(id);requireKnownUnit(address);service.updateAddress(customerId,address);
             }else if("delete".equals(action))service.deleteAddress(customerId,ServletSupport.positiveLong(r,"id"));
             else if("setDefault".equals(action))service.setDefaultAddress(customerId,ServletSupport.positiveLong(r,"id"));
             else throw new IllegalArgumentException("Thao tác không hợp lệ");
@@ -62,13 +68,19 @@ public final class AddressServlet extends HttpServlet {
     }
     private void renderForm(HttpServletRequest r,HttpServletResponse w,int status,Address address,String error)throws IOException,ServletException{
         w.setStatus(status);r.setAttribute("address",address);r.setAttribute("error",error);
+        r.setAttribute("provinces",units.provinces());r.setAttribute("wards",units.wards(address.getCity()));
         r.setAttribute("csrfToken",AuthServletSupport.getCsrfToken(r));
         r.getRequestDispatcher("/WEB-INF/views/customer/address-form.jsp").forward(r,w);
+    }
+    // Phường phải thuộc đúng tỉnh trong danh mục.
+    private void requireKnownUnit(Address a){
+        if(!units.contains(a.getCity(),a.getWard()))throw new IllegalArgumentException("Hãy chọn tỉnh/thành và phường/xã trong danh sách");
     }
     private Address readAddress(HttpServletRequest r){
         Address a=new Address();
         a.setStreet(clean(r.getParameter("street")));a.setWard(clean(r.getParameter("ward")));
-        a.setDistrict(clean(r.getParameter("district")));a.setCity(clean(r.getParameter("city")));
+        a.setDistrict(null); // Từ 01/07/2025 không còn cấp quận/huyện.
+        a.setCity(clean(r.getParameter("city")));
         a.setDefault("true".equals(r.getParameter("isDefault")));return a;
     }
     private String clean(String value){return value==null?null:value.strip();}

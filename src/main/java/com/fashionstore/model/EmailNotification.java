@@ -1,11 +1,11 @@
 package com.fashionstore.model;
 
-import com.fashionstore.enums.OrderStatus;
+import com.fashionstore.enums.EmailEvent;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.UUID;
 
-public record EmailNotification(long id, long orderId, OrderStatus eventType, String recipientEmail,
+public record EmailNotification(long id, long orderId, EmailEvent eventType, String recipientEmail,
                                 String orderNumber, BigDecimal orderTotal, String itemSummary,
                                 String carrier, String trackingNumber, int attempts, UUID claimToken,
                                 List<Item> items) {
@@ -13,7 +13,7 @@ public record EmailNotification(long id, long orderId, OrderStatus eventType, St
         items = List.copyOf(items);
     }
 
-    public EmailNotification(long id, long orderId, OrderStatus eventType, String recipientEmail,
+    public EmailNotification(long id, long orderId, EmailEvent eventType, String recipientEmail,
                              String orderNumber, BigDecimal orderTotal, String itemSummary,
                              String carrier, String trackingNumber, int attempts, UUID claimToken) {
         this(id, orderId, eventType, recipientEmail, orderNumber, orderTotal, itemSummary,

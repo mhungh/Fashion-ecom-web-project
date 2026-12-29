@@ -8,7 +8,16 @@ public final class StaffDashboardDAO {
     public static final int LOW_STOCK = 5;
 
     public record Summary(int pendingOrders, int confirmedOrders, int ordersToShip,
-                          int pendingShipments, int failedShipments, int codToCollect, int lowStock) {}
+                          int pendingShipments, int failedShipments, int codToCollect, int lowStock, int refundDue) {
+        public int getPendingOrders() { return pendingOrders; }
+        public int getConfirmedOrders() { return confirmedOrders; }
+        public int getOrdersToShip() { return ordersToShip; }
+        public int getPendingShipments() { return pendingShipments; }
+        public int getFailedShipments() { return failedShipments; }
+        public int getCodToCollect() { return codToCollect; }
+        public int getLowStock() { return lowStock; }
+        public int getRefundDue() { return refundDue; }
+    }
 
     public Summary summary(Connection c) throws SQLException {
         String sql = """
@@ -20,14 +29,16 @@ public final class StaffDashboardDAO {
                        (SELECT count(*) FROM shipments WHERE status='FAILED'),
                        (SELECT count(*) FROM orders o JOIN payments p ON p.id=o.payment_id
                             WHERE o.status='DELIVERED' AND p.method='COD' AND p.status='PENDING'),
-                       (SELECT count(*) FROM inventory_items WHERE on_hand-reserved<=?)
+                       (SELECT count(*) FROM inventory_items WHERE on_hand-reserved<=?),
+                       (SELECT count(*) FROM orders o JOIN payments p ON p.id=o.payment_id
+                            WHERE o.status='CANCELLED' AND p.status='PAID')
                 """;
         try (PreparedStatement ps = c.prepareStatement(sql)) {
             ps.setInt(1, LOW_STOCK);
             try (ResultSet rs = ps.executeQuery()) {
                 rs.next();
                 return new Summary(rs.getInt(1), rs.getInt(2), rs.getInt(3), rs.getInt(4),
-                        rs.getInt(5), rs.getInt(6), rs.getInt(7));
+                        rs.getInt(5), rs.getInt(6), rs.getInt(7), rs.getInt(8));
             }
         }
     }

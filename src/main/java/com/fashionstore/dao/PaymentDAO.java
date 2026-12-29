@@ -33,6 +33,29 @@ public final class PaymentDAO {
         }
     }
 
+    /** Khoản đã đóng vì hủy đơn nhưng tiền vẫn về. Đơn giữ CANCELLED, khoản thành PAID để hoàn. */
+    public void paidAfterCancel(Connection c,long id,String number) throws SQLException {
+        String sql="UPDATE payments SET status='PAID', vnp_transaction_no=?, collected_at=now(), updated_at=now() "+
+                   "WHERE id=? AND method='VNPAY' AND status='CANCELLED'";
+        try(var s=c.prepareStatement(sql)){
+            s.setString(1,number);
+            s.setLong(2,id);
+            if(s.executeUpdate()!=1) throw new SQLException("Payment changed");
+        }
+    }
+
+    public java.util.List<com.fashionstore.dto.RefundDue> refundDue(Connection c) throws SQLException {
+        String sql="SELECT o.id,o.order_number,o.recipient_name,o.recipient_phone,p.amount,p.vnp_transaction_no,p.collected_at "+
+                   "FROM orders o JOIN payments p ON p.id=o.payment_id "+
+                   "WHERE o.status='CANCELLED' AND p.status='PAID' ORDER BY p.collected_at";
+        try(var s=c.prepareStatement(sql);var r=s.executeQuery()){
+            var rows=new java.util.ArrayList<com.fashionstore.dto.RefundDue>();
+            while(r.next())rows.add(new com.fashionstore.dto.RefundDue(r.getLong(1),r.getString(2),r.getString(3),r.getString(4),
+                    r.getBigDecimal(5),r.getString(6),r.getObject(7,OffsetDateTime.class)));
+            return rows;
+        }
+    }
+
     public void link(Connection c,long orderId,long paymentId)throws SQLException{
         try(var s=c.prepareStatement("INSERT INTO order_payments(payment_id,order_id) VALUES (?,?)")){
             s.setLong(1,paymentId);s.setLong(2,orderId);s.executeUpdate();

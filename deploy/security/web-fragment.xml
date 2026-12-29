@@ -1,0 +1,10 @@
+    <filter>
+        <filter-name>securityHeaders</filter-name>
+        <filter-class>SecurityHeadersFilter</filter-class>
+        <async-supported>true</async-supported>
+    </filter>
+    <filter-mapping>
+        <filter-name>securityHeaders</filter-name>
+        <url-pattern>/*</url-pattern>
+    </filter-mapping>
+</web-app>

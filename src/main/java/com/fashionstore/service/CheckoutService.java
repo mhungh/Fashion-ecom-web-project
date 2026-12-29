@@ -35,11 +35,30 @@ public final class CheckoutService {
         coupons=new CouponService(tx);payments=new PaymentService(tx);
         orderService=new OrderService(orders,orderItems,new OrderStatusHistoryDAO(),new ShipmentDAO(),new InventoryService(stock,tx),tx);
     }
-    public record FormData(String name,String phone,List<Address> addresses){}
+    public record FormData(String name,String phone,List<Address> addresses){
+        public String getName() { return name; }
+        public String getPhone() { return phone; }
+        public List<Address> getAddresses() { return addresses; }
+    }
     public record Review(long addressId,String name,String phone,String shippingAddress,
                          List<OrderService.CanonicalLine> lines,BigDecimal subtotal, CouponResult coupon,
-                         BigDecimal shippingFee,BigDecimal total,String hash){}
-    public record Receipt(Order order,List<OrderItem> items,Payment payment){}
+                         BigDecimal shippingFee,BigDecimal total,String hash){
+        public long getAddressId() { return addressId; }
+        public String getName() { return name; }
+        public String getPhone() { return phone; }
+        public String getShippingAddress() { return shippingAddress; }
+        public List<OrderService.CanonicalLine> getLines() { return lines; }
+        public BigDecimal getSubtotal() { return subtotal; }
+        public CouponResult getCoupon() { return coupon; }
+        public BigDecimal getShippingFee() { return shippingFee; }
+        public BigDecimal getTotal() { return total; }
+        public String getHash() { return hash; }
+    }
+    public record Receipt(Order order,List<OrderItem> items,Payment payment){
+        public Order getOrder() { return order; }
+        public List<OrderItem> getItems() { return items; }
+        public Payment getPayment() { return payment; }
+    }
     public FormData form(long customerId){return tx.inTransaction(c->{
         Customer user=customers.findById(c,customerId);
         if(user==null||!user.isActive())throw new ForbiddenException("Tài khoản khách hàng đã bị khóa");
@@ -88,7 +107,8 @@ public final class CheckoutService {
         });
     }
     public Receipt receipt(long customer,long orderId){return tx.inTransaction(c->{
-        Order order=orders.findById(c,orderId);
+        // Khóa dòng đơn đến khi đọc xong, để việc hủy không chen vào giữa lúc đọc đơn và đọc thanh toán.
+        Order order=orders.findByIdForUpdate(c,orderId);
         if(order==null||order.customerId()!=customer)throw new NotFoundException("Không tìm thấy đơn hàng");
         return new Receipt(order,orderItems.findByOrder(c,orderId),new PaymentDAO().findByOrder(c,orderId,false));
     });}
