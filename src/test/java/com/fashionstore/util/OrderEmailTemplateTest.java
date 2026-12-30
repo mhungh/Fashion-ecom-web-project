@@ -28,6 +28,14 @@ class OrderEmailTemplateTest {
         assertTrue(OrderEmailTemplate.subject(mail(EmailEvent.SHIPPED)).contains("xuất kho"));
     }
 
+    @Test void rendersRefundNotice() {
+        String html = OrderEmailTemplate.render(mail(EmailEvent.REFUNDED));
+        assertTrue(OrderEmailTemplate.subject(mail(EmailEvent.REFUNDED)).contains("hoàn tiền"));
+        assertTrue(html.contains("ĐÃ HOÀN TIỀN"));
+        assertTrue(html.contains("Số tiền hoàn"));
+        assertFalse(html.contains("Tổng thanh toán"));
+    }
+
     @Test void escapesAllCustomerControlledContent() {
         String html = OrderEmailTemplate.render(mail(EmailEvent.SHIPPED));
         assertFalse(html.contains("<script>"));

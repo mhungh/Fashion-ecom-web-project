@@ -17,6 +17,9 @@
 | 010 | `database/migrations/V010__vnpay_sandbox.sql` | Cho phép phương thức VNPAY, lưu mã giao dịch của cổng |
 | 011 | `database/migrations/V011__inventory_adjustment_requests.sql` | Chống xử lý lặp khi điều chỉnh tồn |
 | 012 | `database/migrations/V012__inventory_adjustment_audit.sql` | Lưu người điều chỉnh tồn và lý do |
+| 013 | `database/migrations/V013__email_payment_event.sql` | Thư báo đã thanh toán (PAID) |
+| 014 | `database/migrations/V014__email_cancel_event.sql` | Thư báo đơn đã hủy (CANCELLED) |
+| 015 | `database/migrations/V015__email_refund_event.sql` | Thư báo đã hoàn tiền (REFUNDED) |
 
 Chạy theo thứ tự trên branch mới; đối với branch đã có 001/002, xác nhận đúng cấu trúc rồi chạy preflight và 003. Mỗi script cập nhật chạy trong transaction riêng với `psql -X -v ON_ERROR_STOP=1 --single-transaction`. Không dùng `DROP`, `TRUNCATE` hoặc reset DB dùng chung. 003 có thể chạy lại trên chính schema đã áp dụng; nếu có bản ghi mồ côi, toàn bộ 003 phải rollback. Không sửa lịch sử hoặc tạo user giả để làm constraint pass.
 

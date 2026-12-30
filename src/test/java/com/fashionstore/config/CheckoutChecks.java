@@ -479,9 +479,11 @@ final class CheckoutChecks {
         var money = new PaymentService(tx);
         assertTrue(money.refundDue().stream().anyMatch(x -> x.orderId()==id));
         money.recordRefund(id);
+        assertEquals(1,count(tx,"SELECT count(*) FROM email_outbox WHERE event_type='REFUNDED' AND order_id=?",id));
         assertTrue(money.refundDue().stream().noneMatch(x -> x.orderId()==id));
         assertEquals(PaymentStatus.REFUNDED,orders.get(id).payment().status());
         assertThrows(ConflictException.class,()->money.recordRefund(id));
+        assertEquals(1,count(tx,"SELECT count(*) FROM email_outbox WHERE event_type='REFUNDED' AND order_id=?",id)); // bấm lại không xếp thêm thư
     }
 
     private static void sign(TreeMap<String,String> p) throws Exception {

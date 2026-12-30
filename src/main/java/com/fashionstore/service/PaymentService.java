@@ -8,6 +8,7 @@ import java.sql.*;
 public final class PaymentService {
     private final PaymentDAO payments=new PaymentDAO();
     private final OrderDAO orders=new OrderDAO();
+    private final EmailOutboxDAO emails=new EmailOutboxDAO();
     private final TransactionManager tx;
     public PaymentService(TransactionManager tx){this.tx=tx;}
     public Payment create(Connection c,long orderId,PaymentMethod method)throws SQLException{
@@ -46,6 +47,8 @@ public final class PaymentService {
         if(order.status()!=OrderStatus.CANCELLED||payment==null
                 ||!payments.transition(c,payment.id(),PaymentStatus.PAID,PaymentStatus.REFUNDED))
             throw new ConflictException("Chỉ ghi nhận hoàn tiền cho đơn đã hủy và đã thu tiền");
+        // Xếp thư cùng giao dịch ghi REFUNDED; việc gửi do luồng nền thực hiện sau khi commit.
+        emails.enqueue(c,orderId,EmailEvent.REFUNDED);
         return null;
     });}
     // Caller must already hold the order lock; same transaction as cancellation/stock release.

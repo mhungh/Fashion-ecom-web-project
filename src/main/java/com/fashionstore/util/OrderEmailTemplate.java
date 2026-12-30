@@ -21,6 +21,7 @@ public final class OrderEmailTemplate {
             case CONFIRMED -> "Đơn hàng của bạn đã được xác nhận. MỘC đang chuẩn bị sản phẩm để sớm gửi đến bạn.";
             case SHIPPED -> "Đơn hàng của bạn đã được xuất kho. Bạn có thể sử dụng mã vận đơn bên dưới để theo dõi quá trình giao hàng.";
             case CANCELLED -> "Đơn hàng của bạn đã được hủy. Nếu bạn đã thanh toán qua VNPay, cửa hàng sẽ hoàn lại tiền cho bạn.";
+            case REFUNDED -> "MỘC đã hoàn tiền cho đơn hàng đã hủy của bạn. Thời gian tiền về tài khoản tùy thuộc vào ngân hàng hoặc đơn vị thanh toán.";
         };
 
         String shipping = mail.eventType() == EmailEvent.SHIPPED
@@ -54,7 +55,7 @@ public final class OrderEmailTemplate {
                           <tbody>%s</tbody>
                         </table>
                         <table role="presentation" width="100%%" cellspacing="0" cellpadding="0" border="0" style="margin-top:18px;background-color:#edf0e9;">
-                          <tr><td style="padding:17px 14px;font-size:14px;font-weight:bold;color:#26392e;">Tổng thanh toán</td>
+                          <tr><td style="padding:17px 14px;font-size:14px;font-weight:bold;color:#26392e;">%s</td>
                           <td align="right" style="padding:17px 14px;font-size:19px;font-weight:bold;color:#26392e;white-space:nowrap;">%s</td></tr>
                         </table>
                         %s
@@ -68,7 +69,9 @@ public final class OrderEmailTemplate {
                 </table>
                 </body></html>
                 """.formatted(statusLabel(mail.eventType()), eventTitle(mail.eventType()), description,
-                escape(mail.orderNumber()), itemRows(mail), money(mail.orderTotal()), shipping);
+                escape(mail.orderNumber()), itemRows(mail),
+                mail.eventType() == EmailEvent.REFUNDED ? "Số tiền hoàn" : "Tổng thanh toán",
+                money(mail.orderTotal()), shipping);
     }
 
     private static String eventTitle(EmailEvent status) {
@@ -78,6 +81,7 @@ public final class OrderEmailTemplate {
             case CONFIRMED -> "Đơn hàng đã được xác nhận";
             case SHIPPED -> "Đơn hàng đã xuất kho";
             case CANCELLED -> "Đơn hàng đã được hủy";
+            case REFUNDED -> "Đơn hàng đã được hoàn tiền";
         };
     }
 
@@ -88,6 +92,7 @@ public final class OrderEmailTemplate {
             case CONFIRMED -> "ĐÃ XÁC NHẬN";
             case SHIPPED -> "ĐÃ XUẤT KHO";
             case CANCELLED -> "ĐÃ HỦY";
+            case REFUNDED -> "ĐÃ HOÀN TIỀN";
         };
     }
 

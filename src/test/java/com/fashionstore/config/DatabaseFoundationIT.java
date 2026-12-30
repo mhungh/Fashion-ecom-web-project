@@ -112,6 +112,7 @@ class DatabaseFoundationIT {
         apply("database/migrations/V012__inventory_adjustment_audit.sql");
         apply("database/migrations/V013__email_payment_event.sql");
         apply("database/migrations/V014__email_cancel_event.sql");
+        apply("database/migrations/V015__email_refund_event.sql");
         initialAdmin=new com.fashionstore.service.StaffService(tx).bootstrapFirstAdmin("bootstrap-"+UUID.randomUUID()+"@example.invalid",PASSWORD);
     }
 

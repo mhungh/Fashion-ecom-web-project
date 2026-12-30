@@ -57,8 +57,8 @@ public final class AppContextListener implements ServletContextListener {
         String sql = "SELECT pg_get_constraintdef(oid) FROM pg_constraint "
                 + "WHERE conrelid='email_outbox'::regclass AND conname='email_outbox_event_type_check'";
         try (var statement = c.prepareStatement(sql); var rs = statement.executeQuery()) {
-            if (!rs.next() || !rs.getString(1).contains("CANCELLED"))
-                throw new IllegalStateException("Chưa chạy migration V013 và V014");
+            if (!rs.next() || !rs.getString(1).contains("REFUNDED"))
+                throw new IllegalStateException("Chưa chạy migration V013, V014 và V015");
         }
     }
 
